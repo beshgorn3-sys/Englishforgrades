@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    // صلاحيات المدير: أنشئ مستنداً باسم UID الخاص بك فيه { isAdmin: true }
+    match /admins/{uid} {
+      allow read: if signedIn() && uid == request.auth.uid;
+      allow write: if false; // يُنشأ يدوياً من Firebase Console فقط
+    }
+
+    // إعدادات التطبيق والألعاب — قراءة للجميع، كتابة للمدير فقط
+    match /config/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // الوحدات والمفردات والأسئلة والإعلانات
+    match /units/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /vocab/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /questions/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /ads/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // الطلاب: يقرأ الجميع الاسم والنقاط (للوحة المتصدرين)، ويعدّل كل طالب سجله فقط
+    match /students/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // محاولات الاختبار: إنشاء فقط من الطالب صاحب السجل، وقراءة للمدير
+    match /attempts/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}

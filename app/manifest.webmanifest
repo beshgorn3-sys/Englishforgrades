@@ -1,0 +1,17 @@
+{
+  "name": "Emar Quest - تعلّم الإنجليزية باللعب",
+  "short_name": "Emar Quest",
+  "description": "تطبيق تفاعلي للصف الثالث الثانوي الأدبي - اللغة الإنكليزية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#08202a",
+  "theme_color": "#0f766e",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

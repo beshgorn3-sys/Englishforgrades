@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emar Quest — لوحة تحكم المدير</title>
+<style>
+  :root{
+    --ink:#12212b; --muted:#6b7c8a; --line:#e2e9ef;
+    --bg:#f2f6f8; --panel:#ffffff; --side:#0d2730; --side-2:#123541;
+    --teal:#0f766e; --teal-l:#e6f4f1; --amber:#d97706; --amber-l:#fdf1e0;
+    --red:#b42318; --red-l:#fdecea; --green:#067647; --green-l:#e7f6ee;
+    --shadow:0 10px 30px rgba(10,30,40,.07);
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;
+    background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;
+  }
+  button,input,select,textarea{font-family:inherit}
+  a{color:var(--teal)}
+  /* ---------- login ---------- */
+  #login{
+    min-height:100%;display:grid;place-items:center;padding:24px;
+    background:radial-gradient(1200px 600px at 80% -10%,#1b4a58 0%,var(--side) 55%,#081a21 100%);
+  }
+  .login-card{
+    width:min(430px,100%);background:#fff;border-radius:22px;padding:30px 28px;
+    box-shadow:0 30px 80px rgba(0,0,0,.35);
+  }
+  .login-logo{
+    width:56px;height:56px;border-radius:16px;display:grid;place-items:center;
+    background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;font-size:24px;font-weight:900;
+    margin-bottom:14px;box-shadow:0 10px 24px rgba(20,184,166,.35);
+  }
+  .login-card h1{margin:0 0 4px;font-size:22px}
+  .login-card p{margin:0 0 20px;color:var(--muted);font-size:13px;line-height:1.7}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12.5px;font-weight:700;margin-bottom:6px;color:#374b5a}
+  .input,.select,textarea.input{
+    width:100%;border:1px solid var(--line);border-radius:11px;padding:11px 12px;
+    font-size:14px;background:#fbfcfd;color:var(--ink);outline:none;transition:.15s;
+  }
+  .input:focus,.select:focus,textarea.input:focus{border-color:#7dd3c7;background:#fff;box-shadow:0 0 0 4px rgba(20,184,166,.12)}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    border:0;border-radius:11px;padding:10px 15px;font-size:13.5px;font-weight:800;
+    cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--teal);color:#fff;box-shadow:0 8px 18px rgba(15,118,110,.25)}
+  .btn.primary:hover{background:#0b5f58}
+  .btn.ghost{background:#eef3f6;color:#33475a}
+  .btn.ghost:hover{background:#e3eaef}
+  .btn.amber{background:var(--amber);color:#fff}
+  .btn.danger{background:var(--red-l);color:var(--red);border:1px solid #f6cfcb}
+  .btn.danger:hover{background:#fbdcd9}
+  .btn.sm{padding:7px 11px;font-size:12px;border-radius:9px}
+  .btn.block{width:100%}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .err{color:var(--red);font-size:12.5px;margin-top:8px;min-height:16px}
+  /* ---------- shell ---------- */
+  #app{display:none;min-height:100%;grid-template-columns:255px 1fr}
+  #app.on{display:grid}
+  aside{
+    background:linear-gradient(180deg,var(--side),#0a2028);color:#cfe2e6;
+    display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+  }
+  .side-brand{display:flex;align-items:center;gap:11px;padding:20px 18px 16px}
+  .side-brand .logo{
+    width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+    background:linear-gradient(135deg,#14b8a6,#0f766e);color:#fff;font-weight:900;
+  }
+  .side-brand b{display:block;font-size:15px;color:#fff}
+  .side-brand small{font-size:10.5px;color:#7fa3ad}
+  nav{padding:6px 10px;display:flex;flex-direction:column;gap:3px;overflow:auto}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;
+    color:#b9d2d8;background:none;border:0;text-align:right;font-size:13.5px;cursor:pointer;
+    font-weight:600;transition:.14s;white-space:nowrap;
+  }
+  .nav-item:hover{background:rgba(255,255,255,.06);color:#fff}
+  .nav-item.active{background:linear-gradient(90deg,rgba(20,184,166,.22),rgba(20,184,166,.06));color:#fff;box-shadow:inset 3px 0 0 #14b8a6}
+  .nav-item .ico{width:20px;text-align:center}
+  .nav-sep{margin:10px 12px 4px;font-size:10px;letter-spacing:.8px;color:#5f858f;font-weight:700}
+  .side-foot{margin-top:auto;padding:14px;border-top:1px solid rgba(255,255,255,.07)}
+  .side-user{display:flex;align-items:center;gap:9px;font-size:12px;color:#9fc0c8}
+  .avatar{width:32px;height:32px;border-radius:50%;background:#1c4a57;display:grid;place-items:center;color:#7ee0d2;font-weight:800}
+  main{min-width:0;display:flex;flex-direction:column}
+  .topbar{
+    display:flex;align-items:center;gap:12px;padding:14px 22px;background:rgba(255,255,255,.82);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;
+  }
+  .topbar h2{margin:0;font-size:17px}
+  .topbar .sub{font-size:11.5px;color:var(--muted);margin-top:1px}
+  .grow{flex:1}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;
+    padding:6px 11px;border-radius:999px;background:var(--green-l);color:var(--green);
+  }
+  .status-pill.off{background:var(--red-l);color:var(--red)}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+  .content{padding:20px 22px 60px;max-width:1280px;width:100%;margin:0 auto}
+  /* ---------- shared ---------- */
+  .grid{display:grid;gap:14px}
+  .cards-4{grid-template-columns:repeat(4,1fr)}
+  .cards-3{grid-template-columns:repeat(3,1fr)}
+  .cards-2{grid-template-columns:repeat(2,1fr)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+  .card .pad{padding:16px 17px}
+  .card h3{margin:0 0 10px;font-size:14px}
+  .stat{display:flex;flex-direction:column;gap:6px}
+  .stat .lbl{font-size:12px;color:var(--muted);font-weight:700}
+  .stat .val{font-size:26px;font-weight:900;letter-spacing:.5px}
+  .stat .sub{font-size:11px;color:var(--muted)}
+  .stat .top{display:flex;align-items:center;justify-content:space-between}
+  .stat .icon{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;background:var(--teal-l);color:var(--teal)}
+  .toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .toolbar .grow{flex:1}
+  .search{position:relative;min-width:220px;flex:1;max-width:340px}
+  .search input{padding-inline-start:34px}
+  .search::before{content:"🔎";position:absolute;inset-inline-start:11px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.7}
+  .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+  th{
+    text-align:right;padding:11px 13px;background:#f7fafb;color:#4a6070;font-size:11.5px;
+    letter-spacing:.3px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:800;
+  }
+  td{padding:11px 13px;border-bottom:1px solid #eef3f6;vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:#fbfdfe}
+  .muted{color:var(--muted)}
+  .tiny{font-size:11.5px}
+  .tag{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#eef3f6;color:#3c5265;white-space:nowrap}
+  .tag.green{background:var(--green-l);color:var(--green)}
+  .tag.red{background:var(--red-l);color:var(--red)}
+  .tag.amber{background:var(--amber-l);color:var(--amber)}
+  .tag.blue{background:#e8f1fd;color:#175cd3}
+  .tag.purple{background:#f3ebfd;color:#6941c6}
+  .switch{position:relative;display:inline-flex;width:42px;height:24px;flex:0 0 auto;cursor:pointer}
+  .switch input{opacity:0;width:0;height:0;position:absolute}
+  .switch span{
+    position:absolute;inset:0;background:#cbd6df;border-radius:999px;transition:.18s;
+  }
+  .switch span::after{
+    content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;
+    top:3px;inset-inline-start:3px;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.25);
+  }
+  .switch input:checked + span{background:var(--teal)}
+  .switch input:checked + span::after{transform:translateX(-18px)}
+  .switch-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:13px 0;border-bottom:1px dashed var(--line)}
+  .switch-row:last-child{border-bottom:0}
+  .switch-row .t{font-weight:800;font-size:13.5px}
+  .switch-row .d{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.6}
+  .bar{height:8px;background:#eef3f6;border-radius:999px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,#14b8a6,#0f766e);border-radius:999px}
+  .bar.amber > i{background:linear-gradient(90deg,#fbbf24,#d97706)}
+  .chart-row{display:grid;grid-template-columns:120px 1fr 48px;gap:10px;align-items:center;margin-bottom:10px;font-size:12px}
+  .chart-row:last-child{margin-bottom:0}
+  .ad-card{overflow:hidden;display:flex;flex-direction:column}
+  .ad-media{
+    height:120px;background:linear-gradient(135deg,#0f766e,#155e75);display:grid;place-items:center;
+    color:#9fe8de;font-size:28px;position:relative;
+  }
+  .ad-media img{width:100%;height:100%;object-fit:cover}
+  .ad-body{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .ad-body b{font-size:13.5px}
+  .ad-body p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.6}
+  .ad-foot{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid #f0f4f7}
+  .empty{padding:40px 16px;text-align:center;color:var(--muted);font-size:13px}
+  .banner{
+    background:linear-gradient(90deg,#ecfdf5,#f0fdfa);border:1px solid #c9ece5;border-radius:12px;
+    padding:11px 14px;font-size:12.5px;color:#0b5f58;margin-bottom:14px;line-height:1.7;
+  }
+  .banner.amber{background:linear-gradient(90deg,#fffbeb,#fef3c7);border-color:#fde68a;color:#92400e}
+  .banner.blue{background:linear-gradient(90deg,#eff6ff,#e0f2fe);border-color:#bfdbfe;color:#1e40af}
+  /* ---------- modal ---------- */
+  #modalRoot{position:fixed;inset:0;z-index:100;display:none}
+  #modalRoot.open{display:block}
+  #modalRoot .scrim{position:absolute;inset:0;background:rgba(8,22,30,.5);backdrop-filter:blur(2px)}
+  .modal{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:min(560px,94vw);max-height:90vh;display:flex;flex-direction:column;
+    background:#fff;border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.3);overflow:hidden;
+    animation:pop .18s ease-out;
+  }
+  .modal.wide{width:min(760px,96vw)}
+  @keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%)}}
+  .modal header{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line)}
+  .modal header h3{margin:0;font-size:15.5px}
+  .modal header .x{margin-inline-start:auto;border:0;background:#f1f5f8;width:32px;height:32px;border-radius:9px;cursor:pointer;color:#51677a}
+  .modal .mbody{padding:16px 18px;overflow:auto}
+  .modal footer{display:flex;gap:9px;justify-content:flex-start;padding:13px 18px;border-top:1px solid var(--line);background:#fbfcfd}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .form-grid .full{grid-column:1/-1}
+  .inline-check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+  #toast{
+    position:fixed;bottom:18px;left:50%;transform:translate(-50%,20px);z-index:200;
+    background:#0d2730;color:#e8f4f2;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:700;
+    opacity:0;pointer-events:none;transition:.25s;box-shadow:0 14px 34px rgba(0,0,0,.25);max-width:90vw;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .code-box{display:flex;gap:8px}
+  .code-box .input{direction:ltr;text-align:center;letter-spacing:2px;font-weight:800;font-size:16px}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+  .kv:last-child{border-bottom:0}
+  .kv b{font-weight:800}
+  .danger-zone{border:1px solid #f6cfcb;background:#fffafa;border-radius:14px;padding:14px 16px}
+  .danger-zone h3{color:var(--red)}
+  @media (max-width:1100px){.cards-4{grid-template-columns:repeat(2,1fr)}.cards-3{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:900px){
+    #app.on{display:block}
+    aside{position:static;height:auto;flex-direction:row;align-items:center;overflow-x:auto}
+    .side-brand{padding:10px 12px;flex:0 0 auto}
+    .side-brand small{display:none}
+    nav{flex-direction:row;padding:8px;overflow-x:auto}
+    .nav-sep{display:none}
+    .side-foot{display:none}
+    .topbar{padding:12px 14px}
+    .content{padding:14px 12px 70px}
+    .cards-4,.cards-3,.cards-2{grid-template-columns:1fr}
+    .form-grid{grid-template-columns:1fr}
+    .chart-row{grid-template-columns:92px 1fr 40px}
+    .topbar h2{font-size:15px}
+    .topbar .sub{display:none}
+  }
+  @media print{body{background:#fff}}
+</style>
+</head>
+<body>
+
+<!-- ================= تسجيل الدخول ================= -->
+<div id="login">
+  <div class="login-card">
+    <div class="login-logo">E</div>
+    <h1>لوحة تحكم المدير</h1>
+    <p>Emar Quest — إدارة التطبيق، المحتوى، الطلاب والإعلانات من مكان واحد.</p>
+    <div class="field">
+      <label>رمز الدخول</label>
+      <input class="input" id="codeInput" placeholder="أدخل رمز المدير" autocomplete="off">
+    </div>
+    <button class="btn primary block" id="loginBtn">دخول إلى اللوحة</button>
+    <div class="err" id="loginErr"></div>
+    <div class="hint">الرمز التجريبي: <b id="hintCode">—</b> — يمكن تغييره من الإعدادات.</div>
+  </div>
+</div>
+
+<!-- ================= التطبيق ================= -->
+<div id="app">
+  <aside>
+    <div class="side-brand">
+      <div class="logo">E</div>
+      <div><b>Emar Quest</b><small>لوحة المدير</small></div>
+    </div>
+    <nav id="nav">
+      <button class="nav-item active" data-view="overview"><span class="ico">📊</span> نظرة عامة</button>
+      <button class="nav-item" data-view="control"><span class="ico">🎛️</span> التحكم بالتطبيق</button>
+      <button class="nav-item" data-view="ads"><span class="ico">📣</span> الإعلانات</button>
+      <div class="nav-sep">البيانات</div>
+      <button class="nav-item" data-view="students"><span class="ico">🎓</span> الطلاب</button>
+      <button class="nav-item" data-view="questions"><span class="ico">❓</span> بنك الأسئلة</button>
+      <button class="nav-item" data-view="vocab"><span class="ico">📖</span> المفردات</button>
+      <button class="nav-item" data-view="games"><span class="ico">🎮</span> الألعاب والأنشطة</button>
+      <div class="nav-sep">النظام</div>
+      <button class="nav-item" data-view="settings"><span class="ico">⚙️</span> الإعدادات</button>
+    </nav>
+    <div class="side-foot">
+      <div class="side-user">
+        <div class="avatar">م</div>
+        <div><div style="color:#e6f4f2;font-weight:700">المدير العام</div><div style="font-size:10.5px">وضع تجريبي محلي</div></div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <h2 id="pageTitle">نظرة عامة</h2>
+        <div class="sub" id="pageSub">ملخص أداء التطبيق والطلاب</div>
+      </div>
+      <div class="grow"></div>
+      <span class="status-pill" id="appStatus"><span class="dot"></span> التطبيق مفتوح</span>
+      <button class="btn ghost sm" id="logoutBtn">خروج</button>
+    </header>
+    <div class="content" id="view"></div>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   طبقة البيانات
+   الآن: localStorage (تجريبي، يعمل دون إنترنت)
+   لاحقاً: استبدل load()/save() بنداءات Firestore:
+     db.collection('config').doc('app').set(state.settings)
+     db.collection('questions').add(q) ...
+   ============================================================ */
+const KEY = "emar_admin_v1";
+const AUTH = "emar_admin_auth";
+
+const UNITS = [
+  {n:1,t:"Life Choices",m:"Learning for Life"},
+  {n:2,t:"Success",m:"Learning for Life"},
+  {n:3,t:"Poetry",m:"Genres of Literature 1"},
+  {n:4,t:"Drama",m:"Genres of Literature 1"},
+  {n:5,t:"Civil Rights",m:"Politics"},
+  {n:6,t:"United Nations",m:"Politics"},
+  {n:7,t:"Prose",m:"Genres of Literature 2"},
+  {n:8,t:"Essays",m:"Genres of Literature 2"},
+  {n:9,t:"Citizenship",m:"Culture"},
+  {n:10,t:"Culture Shock",m:"Culture"},
+  {n:11,t:"Epics",m:"Masterpieces"},
+  {n:12,t:"Masterpieces",m:"Masterpieces"},
+  {n:13,t:"Review 1 (1–4)",m:"مراجعات"},
+  {n:14,t:"Review 2 (5–8)",m:"مراجعات"},
+  {n:15,t:"Review 3 (9–12)",m:"مراجعات"},
+  {n:16,t:"Progress Test 1",m:"اختبارات التقدّم"},
+  {n:17,t:"Progress Test 2",m:"اختبارات التقدّم"},
+  {n:18,t:"Progress Test 3",m:"اختبارات التقدّم"}
+];
+const unitName = n => { const u = UNITS.find(x=>x.n==n); return u ? u.t : "—"; };
+
+const QTYPES = {
+  mcq:"اختيار من متعدد", true_false:"صح / خطأ", fill_blank:"إكمال فراغ",
+  short_answer:"إجابة قصيرة", essay:"مقالي", matching:"مطابقة", ordering:"ترتيب"
+};
+const SKILLS = {reading:"قراءة",vocab:"مفردات",grammar:"قواعد",listening:"استماع",writing:"كتابة",speaking:"محادثة"};
+const DIFFS = {easy:"سهل",medium:"متوسط",hard:"صعب"};
+
+function seed(){
+  const st = [
+    ["أحمد الخليل","ثالث أدبي أ",1320,11,3],
+    ["ريم حسن","ثالث أدبي أ",1480,12,1],
+    ["محمد العلي","ثالث أدبي أ",910,8,0],
+    ["سارة درويش","ثالث أدبي أ",1610,12,2],
+    ["يوسف حمدان","ثالث أدبي ب",760,6,5],
+    ["لينا مرعي","ثالث أدبي ب",1240,10,1],
+    ["عمر الصالح","ثالث أدبي ب",540,4,7],
+    ["نور الدين","ثالث أدبي ب",1390,11,2],
+    ["هبة قاسم","ثالث أدبي أ",1100,9,1],
+    ["خالد يوسف","ثالث أدبي ب",980,8,3],
+    ["مريم عباس","ثالث أدبي أ",1520,12,0],
+    ["زياد فؤاد","ثالث أدبي ب",420,3,9],
+    ["جنى الحمصي","ثالث أدبي أ",870,7,2],
+    ["بشار نحاس","ثالث أدبي ب",1150,9,4]
+  ].map(([name,cls,xp,units,daysAgo],i)=>({
+    id:"s"+(i+1), name, cls, email:"", xp,
+    progress: Math.round(units/12*100),
+    unitsDone: units,
+    status: xp<500 ? "at_risk" : "active",
+    lastActive: new Date(Date.now()-daysAgo*864e5).toISOString()
+  }));
+
+  const qs = [
+    {unit:1,lesson:"Reading",skill:"reading",type:"mcq",difficulty:"medium",text:"Why shouldn't people live on expectations only?",options:["Life is unpredictable","Life is easy","Expectations are harmful","They waste money"],answer:"Life is unpredictable",explanation:"لأن الحياة لا يمكن التنبؤ بها."},
+    {unit:1,lesson:"Vocabulary",skill:"vocab",type:"short_answer",difficulty:"easy",text:"Find a word in the text which means: not serious or important.",options:[],answer:"trivial",explanation:""},
+    {unit:1,lesson:"Grammar",skill:"grammar",type:"fill_blank",difficulty:"medium",text:"She ______ (live) in Madrid since 2019.",options:[],answer:"has lived",explanation:"Present Perfect مع since."},
+    {unit:2,lesson:"Reading",skill:"reading",type:"true_false",difficulty:"easy",text:"Walt Disney's first company succeeded immediately.",options:["True","False"],answer:"False",explanation:"شركته الأولى فشلت."},
+    {unit:3,lesson:"Poetry",skill:"vocab",type:"mcq",difficulty:"medium",text:"\"He is a lion\" is an example of:",options:["Simile","Metaphor","Personification","Alliteration"],answer:"Metaphor",explanation:"تشبيه بليغ بدون like/as."},
+    {unit:5,lesson:"Grammar",skill:"grammar",type:"short_answer",difficulty:"hard",text:"Combine: The man is my uncle. He lives next door. (relative clause)",options:[],answer:"The man who lives next door is my uncle.",explanation:""},
+    {unit:6,lesson:"Reading",skill:"reading",type:"mcq",difficulty:"medium",text:"When was the United Nations founded?",options:["1945","1919","1950","1939"],answer:"1945",explanation:""},
+    {unit:7,lesson:"Reading",skill:"reading",type:"true_false",difficulty:"easy",text:"Charles Dickens was born in 1812.",options:["True","False"],answer:"True",explanation:""},
+    {unit:9,lesson:"Vocabulary",skill:"vocab",type:"short_answer",difficulty:"medium",text:"Give the noun form of 'citizen'.",options:[],answer:"citizenship",explanation:""},
+    {unit:10,lesson:"Grammar",skill:"grammar",type:"fill_blank",difficulty:"medium",text:"You ______ wear a seatbelt; it's the law.",options:[],answer:"must",explanation:"إلزام."},
+    {unit:11,lesson:"Reading",skill:"reading",type:"mcq",difficulty:"medium",text:"An epic is:",options:["A long narrative poem","A short story","A play","A song"],answer:"A long narrative poem",explanation:""},
+    {unit:12,lesson:"Writing",skill:"writing",type:"essay",difficulty:"hard",text:"Write an essay about the role of music in treating stress. (120 words)",options:[],answer:"",explanation:""}
+  ].map((q,i)=>({id:"q"+(i+1),unit:q.unit,lesson:q.lesson,skill:q.skill,type:q.type,difficulty:q.difficulty,text:q.text,options:q.options,answer:q.answer,explanation:q.explanation,points:2}));
+
+  const vocab = [
+    [1,"trivial","تافه / غير مهم","/ˈtrɪv.i.əl/","adjective",["minor","unimportant"],"Don't waste time on trivial things."],
+    [1,"inherit","يورث / يولّد","/ɪnˈher.ɪt/","verb",["pass on","receive"],"This habit inherits vanity."],
+    [1,"vanity","غرور","/ˈvæn.ə.ti/","noun",["arrogance","conceit"],"Vanity blinds people."],
+    [2,"failure","فشل","/ˈfeɪl.jə/","noun",["defeat","setback"],"Failure is a great teacher."],
+    [3,"metaphor","استعارة","/ˈmet.ə.fɔː/","noun",["image","figure of speech"],"A metaphor compares without like or as."],
+    [5,"sustainable","مستدام","/səˈsteɪ.nə.bəl/","adjective",["lasting","viable"],"Sustainable development protects the future."],
+    [6,"prefix","سابقة","/ˈpriː.fɪks/","noun",["affix"],"A prefix changes the meaning of a word."],
+    [7,"prose","نثر","/prəʊz/","noun",["narrative","writing"],"Prose is ordinary written language."],
+    [8,"essay","مقالة","/ˈes.eɪ/","noun",["composition","article"],"She wrote an essay about happiness."],
+    [9,"citizenship","مواطنة","/ˈsɪt.ɪ.zən.ʃɪp/","noun",["belonging","nationality"],"Citizenship comes with rights and duties."],
+    [10,"custom","عُرف / تقليد","/ˈkʌs.təm/","noun",["tradition","practice"],"Every culture has its customs."],
+    [11,"epic","ملحمة","/ˈep.ɪk/","noun",["saga","legend"],"The Odyssey is a famous epic."],
+    [12,"masterpiece","تحفة فنية","/ˈmɑː.stə.piːs/","noun",["classic","gem"],"This painting is a masterpiece."]
+  ].map(([unit,word,ar,ipa,pos,syn,ex],i)=>({id:"v"+(i+1),unit,word,ar,ipa,pos,syn,ex}));
+
+  const ads = [
+    {id:"a1",title:"دورة مراجعة مجانية",body:"انضم إلى مراجعة الوحدة الأولى مباشرة يوم الخميس 8 مساءً.",image:"",link:"https://example.com",placement:"home",active:true,start:"",end:""},
+    {id:"a2",title:"تحدي الأسبوع",body:"أكمل 5 ألعاب لتحصل على 200 عملة إضافية.",image:"",link:"",placement:"between",active:true,start:"",end:""},
+    {id:"a3",title:"تطبيق الطالب",body:"حمّل التطبيق على هاتفك وذاكر دون إنترنت.",image:"",link:"https://example.com/app",placement:"splash",active:false,start:"",end:""}
+  ];
+
+  const games = [
+    ["بطاقات قلابة","مراجعة المفردات بالنطق والترجمة",true],
+    ["Memory Match","مطابقة الكلمة مع تعريفها",true],
+    ["سحب وإفلات","ترتيب كلمات لتكوين جملة صحيحة",true],
+    ["عجلة الحظ","أسئلة عشوائية بنقاط مضاعفة",true],
+    ["Wordle مصغّر","تخمين مصطلح الوحدة",true],
+    ["سباق الدرجات","كل إجابة صحيحة تحرّك شخصيتك",true],
+    ["استماع تفاعلي","فيديو يتوقف عند سؤال",true],
+    ["مواقف Everyday English","اختيار العبارة المناسبة للموقف",true],
+    ["تصحيح الجملة","اكتشاف الخطأ وتصحيحه",true],
+    ["تحدي الكتابة","تقييم فقرة وفق معايير",true],
+    ["Boss Fight","اختبار ختامي للوحدة",true]
+  ].map(([name,desc,active],i)=>({id:"g"+(i+1),name,desc,active,scope:"all"}));
+
+  return {
+    settings:{
+      appOpen:true,
+      appName:"Emar Quest",
+      accessCode:"EMAR-2026",
+      registrationOpen:true,
+      adsEnabled:true,
+      announcement:"مرحباً بكم في Emar Quest — ابدأ رحلتك من الوحدة الأولى!",
+      maintenanceMsg:"التطبيق قيد الصيانة حالياً. نعود قريباً بإذن الله.",
+      support:"",
+      primary:"#0f766e"
+    },
+    ads, students:st, questions:qs, vocab, games,
+    logs:[]
+  };
+}
+
+let state = load();
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return seed();
+    const s = JSON.parse(raw);
+    return Object.assign(seed(), s);
+  }catch(e){ return seed(); }
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch(e){ toast("تعذّر الحفظ المحلي"); }
+}
+function log(action){
+  state.logs.unshift({at:new Date().toISOString(), action});
+  state.logs = state.logs.slice(0,50);
+}
+
+/* ============================================================
+   أدوات
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const uid = p => p + Math.random().toString(36).slice(2,8);
+const fmtDate = d => { try{ return new Date(d).toLocaleDateString("ar-SY",{year:"numeric",month:"short",day:"numeric"}); }catch(e){ return "—"; } };
+
+function toast(msg){
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._h);
+  t._h = setTimeout(()=>t.classList.remove("show"), 2400);
+}
+
+function openModal({title, body, footer, wide}){
+  const root = $("#modalRoot");
+  root.innerHTML = `<div class="scrim"></div>
+    <div class="modal ${wide?"wide":""}" role="dialog" aria-modal="true">
+      <header><h3>${esc(title)}</h3><button class="x" data-close>✕</button></header>
+      <div class="mbody">${body}</div>
+      ${footer?`<footer>${footer}</footer>`:""}
+    </div>`;
+  root.classList.add("open");
+  root.querySelector(".scrim").onclick = closeModal;
+  root.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModal);
+  return root;
+}
+function closeModal(){ $("#modalRoot").classList.remove("open"); $("#modalRoot").innerHTML=""; }
+
+function confirmBox(title, msg, onYes, yesLabel="تأكيد الحذف"){
+  openModal({
+    title,
+    body:`<p style="margin:0;font-size:13.5px;line-height:1.8;color:#44586a">${msg}</p>`,
+    footer:`<button class="btn danger" id="yes">${yesLabel}</button><button class="btn ghost" data-close>إلغاء</button>`
+  });
+  $("#yes").onclick = ()=>{ closeModal(); onYes(); };
+}
+
+function download(filename, text, type){
+  const blob = new Blob([text], {type: type || "text/plain;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ============================================================
+   الدخول
+   ============================================================ */
+function bootLogin(){
+  $("#hintCode").textContent = state.settings.accessCode;
+  $("#loginBtn").onclick = tryLogin;
+  $("#codeInput").addEventListener("keydown", e=>{ if(e.key==="Enter") tryLogin(); });
+  if (sessionStorage.getItem(AUTH) === state.settings.accessCode) showApp();
+}
+function tryLogin(){
+  const v = $("#codeInput").value.trim();
+  if (v === state.settings.accessCode){
+    sessionStorage.setItem(AUTH, v);
+    showApp();
+  } else {
+    $("#loginErr").textContent = "رمز الدخول غير صحيح، حاول مرة أخرى.";
+  }
+}
+function showApp(){
+  $("#login").style.display = "none";
+  $("#app").classList.add("on");
+  setView("overview");
+}
+
+/* ============================================================
+   التنقل
+   ============================================================ */
+const TITLES = {
+  overview:["نظرة عامة","ملخص أداء التطبيق والطلاب"],
+  control:["التحكم بالتطبيق","فتح/إغلاق التطبيق، رمز الدخول والإعلان العام"],
+  ads:["الإعلانات","إدارة إعلانات التطبيق وأماكن ظهورها"],
+  students:["الطلاب","بيانات الطلاب، متابعتهم وتصديرها"],
+  questions:["بنك الأسئلة","إضافة وتعديل الأسئلة التي تغذّي كل الألعاب والاختبارات"],
+  vocab:["المفردات","قاموس الكلمات: ترجمة، نطق، مرادف لكل وحدة"],
+  games:["الألعاب والأنشطة","تفعيل أو تعطيل كل لعبة"],
+  settings:["الإعدادات","إعدادات عامة وهوية التطبيق"]
+};
+let view = "overview";
+function setView(v){
+  view = v;
+  $$("#nav .nav-item").forEach(b=>b.classList.toggle("active", b.dataset.view===v));
+  $("#pageTitle").textContent = TITLES[v][0];
+  $("#pageSub").textContent = TITLES[v][1];
+  render();
+}
+$("#nav").addEventListener("click", e=>{
+  const b = e.target.closest("[data-view]");
+  if (b) setView(b.dataset.view);
+});
+function render(){
+  const fn = {
+    overview:viewOverview, control:viewControl, ads:viewAds, students:viewStudents,
+    questions:viewQuestions, vocab:viewVocab, games:viewGames, settings:viewSettings
+  }[view];
+  $("#view").innerHTML = fn();
+  bindView();
+  updateStatusPill();
+}
+
+function updateStatusPill(){
+  const el = $("#appStatus");
+  const open = state.settings.appOpen;
+  el.className = "status-pill " + (open?"":"off");
+  el.innerHTML = `<span class="dot"></span> ${open?"التطبيق مفتوح":"التطبيق مغلق"}`;
+}
+
+/* ============================================================
+   نظرة عامة
+   ============================================================ */
+function viewOverview(){
+  const st = state.students;
+  const avg = st.length ? Math.round(st.reduce((a,s)=>a+s.progress,0)/st.length) : 0;
+  const active = st.filter(s=>s.status==="active").length;
+  const atRisk = st.filter(s=>s.status==="at_risk").length;
+
+  const classes = [...new Set(st.map(s=>s.cls))];
+  const classRows = classes.map(c=>{
+    const arr = st.filter(s=>s.cls===c);
+    return {c, avg: Math.round(arr.reduce((a,s)=>a+s.progress,0)/arr.length), n:arr.length};
+  });
+
+  const qByUnit = UNITS.map(u=>({n:u.n,t:u.t,count:state.questions.filter(q=>q.unit==u.n).length}))
+    .filter(x=>x.count>0).sort((a,b)=>b.count-a.count).slice(0,7);
+  const maxQ = Math.max(1,...qByUnit.map(x=>x.count));
+
+  const recent = [...st].sort((a,b)=>new Date(b.lastActive)-new Date(a.lastActive)).slice(0,5);
+
+  return `
+    <div class="banner ${state.settings.appOpen?"":"amber"}">
+      ${state.settings.appOpen
+        ? "✅ التطبيق يعمل الآن ويستطيع الطلاب الدخول. آخر تحديث للبيانات: " + new Date().toLocaleString("ar-SY")
+        : "⛔ التطبيق مغلق حالياً. الطلاب يرون رسالة الصيانة: «" + esc(state.settings.maintenanceMsg) + "»"}
+    </div>
+
+    <div class="grid cards-4" style="margin-bottom:16px">
+      <div class="card"><div class="pad stat">
+        <div class="top"><span class="lbl">إجمالي الطلاب</span><span class="icon">🎓</span></div>
+        <span class="val">${st.length}</span>
+        <span class="sub">${active} نشِط · ${atRisk} بحاجة متابعة</span>
+      </div></div>
+      <div class="card"><div class="pad stat">
+        <div class="top"><span class="lbl">متوسط التقدم</span><span class="icon" style="background:var(--amber-l);color:var(--amber)">📈</span></div>
+        <span class="val">${avg}%</span>
+        <div class="bar"><i style="width:${avg}%"></i></div>
+      </div></div>
+      <div class="card"><div class="pad stat">
+        <div class="top"><span class="lbl">أسئلة البنك</span><span class="icon" style="background:#e8f1fd;color:#175cd3">❓</span></div>
+        <span class="val">${state.questions.length}</span>
+        <span class="sub">موزعة على ${new Set(state.questions.map(q=>q.unit)).size} وحدة</span>
+      </div></div>
+      <div class="card"><div class="pad stat">
+        <div class="top"><span class="lbl">مفردات القاموس</span><span class="icon" style="background:#f3ebfd;color:#6941c6">📖</span></div>
+        <span class="val">${state.vocab.length}</span>
+        <span class="sub">كلمة جاهزة للضغط داخل النصوص</span>
+      </div></div>
+    </div>
+
+    <div class="grid cards-2" style="margin-bottom:16px">
+      <div class="card"><div class="pad">
+        <h3>متوسط التقدم حسب الصف</h3>
+        ${classRows.map(r=>`
+          <div class="chart-row">
+            <span class="muted">${esc(r.c)} (${r.n})</span>
+            <div class="bar"><i style="width:${r.avg}%"></i></div>
+            <b style="text-align:left">${r.avg}%</b>
+          </div>`).join("") || '<div class="empty">لا توجد صفوف</div>'}
+      </div></div>
+
+      <div class="card"><div class="pad">
+        <h3>توزّع بنك الأسئلة على الوحدات</h3>
+        ${qByUnit.map(x=>`
+          <div class="chart-row">
+            <span class="muted">${esc(x.t)}</span>
+            <div class="bar amber"><i style="width:${Math.round(x.count/maxQ*100)}%"></i></div>
+            <b style="text-align:left">${x.count}</b>
+          </div>`).join("") || '<div class="empty">لا توجد أسئلة بعد</div>'}
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="pad" style="display:flex;align-items:center;gap:10px">
+        <h3 style="margin:0">آخر نشاط للطلاب</h3>
+        <span class="grow"></span>
+        <button class="btn ghost sm" data-go="students">عرض الكل</button>
+      </div>
+      <div class="table-wrap" style="border:0;border-radius:0">
+        <table>
+          <thead><tr><th>الطالب</th><th>الصف</th><th>التقدم</th><th>XP</th><th>آخر دخول</th><th>الحالة</th></tr></thead>
+          <tbody>
+          ${recent.map(s=>`
+            <tr>
+              <td><b>${esc(s.name)}</b></td>
+              <td class="muted">${esc(s.cls)}</td>
+              <td style="min-width:120px"><div class="bar"><i style="width:${s.progress}%"></i></div><span class="tiny muted">${s.progress}%</span></td>
+              <td>${s.xp}</td>
+              <td class="muted tiny">${fmtDate(s.lastActive)}</td>
+              <td>${statusTag(s)}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function statusTag(s){
+  if (s.status==="blocked") return '<span class="tag red">محظور</span>';
+  if (s.status==="at_risk") return '<span class="tag amber">بحاجة متابعة</span>';
+  return '<span class="tag green">نشِط</span>';
+}
+
+/* ============================================================
+   التحكم بالتطبيق
+   ============================================================ */
+function viewControl(){
+  const s = state.settings;
+  return `
+    <div class="banner blue">أي تغيير هنا يُطبَّق فوراً على واجهة الطالب بعد الحفظ.</div>
+
+    <div class="grid cards-2">
+      <div class="card"><div class="pad">
+        <h3>حالة التطبيق</h3>
+        <div class="switch-row">
+          <div>
+            <div class="t">فتح التطبيق للطلاب</div>
+            <div class="d">عند الإغلاق تظهر رسالة الصيانة ولا يستطيع أحد الدخول.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="swOpen" ${s.appOpen?"checked":""}><span></span></label>
+        </div>
+        <div class="switch-row">
+          <div>
+            <div class="t">السماح بتسجيل طلاب جدد</div>
+            <div class="d">إيقافه يمنع الانضمام بكود الصف.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="swReg" ${s.registrationOpen?"checked":""}><span></span></label>
+        </div>
+        <div class="switch-row">
+          <div>
+            <div class="t">عرض الإعلانات في التطبيق</div>
+            <div class="d">مفتاح عام لإخفاء كل الإعلانات دفعة واحدة.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="swAds" ${s.adsEnabled?"checked":""}><span></span></label>
+        </div>
+      </div></div>
+
+      <div class="card"><div class="pad">
+        <h3>رمز الدخول إلى التطبيق</h3>
+        <p class="tiny muted" style="margin-top:-4px">يستخدمه الطلاب للانضمام إلى الصف أو فتح التطبيق.</p>
+        <div class="code-box" style="margin:12px 0">
+          <input class="input" id="codeVal" value="${esc(s.accessCode)}">
+          <button class="btn ghost" id="regenCode">🎲 توليد</button>
+          <button class="btn ghost" id="copyCode">📋 نسخ</button>
+        </div>
+        <button class="btn primary" id="saveCode">حفظ الرمز</button>
+        <div class="hint">أي تغيير للرمز يُبطل جلسات الدخول القديمة.</div>
+      </div></div>
+    </div>
+
+    <div class="grid cards-2" style="margin-top:14px">
+      <div class="card"><div class="pad">
+        <h3>الإعلان العام (شريط أعلى الرئيسية)</h3>
+        <textarea class="input" id="announce" rows="3" style="margin-bottom:10px">${esc(s.announcement)}</textarea>
+        <button class="btn primary sm" id="saveAnnounce">حفظ الإعلان</button>
+      </div></div>
+      <div class="card"><div class="pad">
+        <h3>رسالة الصيانة</h3>
+        <textarea class="input" id="maintMsg" rows="3" style="margin-bottom:10px">${esc(s.maintenanceMsg)}</textarea>
+        <button class="btn primary sm" id="saveMaint">حفظ الرسالة</button>
+      </div></div>
+    </div>`;
+}
+
+/* ============================================================
+   الإعلانات
+   ============================================================ */
+const PLACEMENTS = {home:"الرئيسية — أعلى", between:"بين الوحدات", splash:"شاشة البداية", bottom:"أسفل الشاشة"};
+
+function viewAds(){
+  return `
+    <div class="banner">الإعلان النشط يظهر حسب مكانه المحدد. يمكنك جدولته بتاريخ بداية ونهاية.</div>
+    <div class="toolbar">
+      <button class="btn primary" id="addAd">＋ إضافة إعلان</button>
+      <span class="grow"></span>
+      <span class="tag ${state.settings.adsEnabled?"green":"red"}">${state.settings.adsEnabled?"الإعلانات مفعّلة":"الإعلانات موقوفة"}</span>
+    </div>
+    <div class="grid cards-3">
+      ${state.ads.map(a=>`
+        <div class="card ad-card">
+          <div class="ad-media">${a.image?`<img src="${esc(a.image)}" alt="">`:"📣"}</div>
+          <div class="ad-body">
+            <b>${esc(a.title)}</b>
+            <p>${esc(a.body)}</p>
+            <span class="tag blue">${esc(PLACEMENTS[a.placement]||a.placement)}</span>
+            ${a.link?`<span class="tiny muted" style="direction:ltr;text-align:left">${esc(a.link)}</span>`:""}
+          </div>
+          <div class="ad-foot">
+            <label class="switch"><input type="checkbox" data-toggle-ad="${a.id}" ${a.active?"checked":""}><span></span></label>
+            <span class="tiny muted">${a.active?"نشط":"متوقف"}</span>
+            <span class="grow"></span>
+            <button class="btn ghost sm" data-edit-ad="${a.id}">تعديل</button>
+            <button class="btn danger sm" data-del-ad="${a.id}">حذف</button>
+          </div>
+        </div>`).join("") || `<div class="empty">لا توجد إعلانات. أضف أول إعلان.</div>`}
+    </div>`;
+}
+
+/* ============================================================
+   الطلاب
+   ============================================================ */
+let stuQuery = "", stuClass = "", stuSelected = new Set();
+
+function viewStudents(){
+  const classes = [...new Set(state.students.map(s=>s.cls))];
+  const rows = state.students.filter(s=>
+    (!stuClass || s.cls===stuClass) &&
+    (!stuQuery || s.name.includes(stuQuery) || s.cls.includes(stuQuery))
+  );
+  return `
+    <div class="toolbar">
+      <div class="search"><input class="input" id="stuSearch" placeholder="ابحث بالاسم…" value="${esc(stuQuery)}"></div>
+      <select class="select" id="stuClass" style="width:auto;min-width:160px">
+        <option value="">كل الصفوف</option>
+        ${classes.map(c=>`<option ${stuClass===c?"selected":""}>${esc(c)}</option>`).join("")}
+      </select>
+      <span class="grow"></span>
+      <button class="btn ghost" id="exportCsv">⬇ CSV</button>
+      <button class="btn ghost" id="exportPdf">🖨 PDF</button>
+      <button class="btn primary" id="addStudent">＋ طالب</button>
+    </div>
+
+    ${stuSelected.size?`<div class="banner amber" style="display:flex;align-items:center;gap:10px">
+      محدَّد: <b>${stuSelected.size}</b> طالب
+      <span class="grow"></span>
+      <button class="btn danger sm" id="bulkDel">حذف المحدد</button>
+      <button class="btn ghost sm" id="bulkClear">إلغاء التحديد</button>
+    </div>`:""}
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th style="width:34px"><input type="checkbox" id="checkAll"></th>
+          <th>الطالب</th><th>الصف</th><th>التقدم</th><th>XP</th><th>آخر دخول</th><th>الحالة</th><th></th>
+        </tr></thead>
+        <tbody>
+        ${rows.map(s=>`
+          <tr>
+            <td><input type="checkbox" data-sel="${s.id}" ${stuSelected.has(s.id)?"checked":""}></td>
+            <td><b>${esc(s.name)}</b></td>
+            <td class="muted">${esc(s.cls)}</td>
+            <td style="min-width:130px">
+              <div class="bar"><i style="width:${s.progress}%"></i></div>
+              <span class="tiny muted">${s.progress}% · ${s.unitsDone} وحدة</span>
+            </td>
+            <td>${s.xp}</td>
+            <td class="muted tiny">${fmtDate(s.lastActive)}</td>
+            <td>${statusTag(s)}</td>
+            <td style="white-space:nowrap">
+              <button class="btn ghost sm" data-student="${s.id}">عرض</button>
+              <button class="btn ghost sm" data-block="${s.id}">${s.status==="blocked"?"فك":"حظر"}</button>
+            </td>
+          </tr>`).join("") || `<tr><td colspan="8"><div class="empty">لا نتائج مطابقة</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <div class="hint">التصدير يشمل الطلاب الظاهرين بعد التصفية. صيغة PDF تُفتح نافذة طباعة — اختر «حفظ كـ PDF».</div>`;
+}
+
+/* ============================================================
+   بنك الأسئلة
+   ============================================================ */
+let qUnit = "", qType = "", qSearch = "";
+
+function viewQuestions(){
+  const rows = state.questions.filter(q=>
+    (!qUnit || q.unit==qUnit) &&
+    (!qType || q.type===qType) &&
+    (!qSearch || q.text.toLowerCase().includes(qSearch.toLowerCase()))
+  );
+  return `
+    <div class="banner">أي سؤال تضيفه هنا يدخل تلقائياً في كل الألعاب والاختبارات المرتبطة بوحدته.</div>
+    <div class="toolbar">
+      <div class="search"><input class="input" id="qSearch" placeholder="ابحث في نص السؤال…" value="${esc(qSearch)}"></div>
+      <select class="select" id="qUnit" style="width:auto;min-width:170px">
+        <option value="">كل الوحدات</option>
+        ${UNITS.map(u=>`<option value="${u.n}" ${qUnit==u.n?"selected":""}>${u.n}. ${esc(u.t)}</option>`).join("")}
+      </select>
+      <select class="select" id="qType" style="width:auto;min-width:150px">
+        <option value="">كل الأنواع</option>
+        ${Object.entries(QTYPES).map(([k,v])=>`<option value="${k}" ${qType===k?"selected":""}>${v}</option>`).join("")}
+      </select>
+      <span class="grow"></span>
+      <button class="btn ghost" id="qImport">⬆ استيراد JSON</button>
+      <button class="btn ghost" id="qExport">⬇ تصدير JSON</button>
+      <button class="btn primary" id="addQ">＋ سؤال جديد</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>السؤال</th><th>الوحدة</th><th>المهارة</th><th>النوع</th><th>الصعوبة</th><th>الإجابة</th><th></th></tr></thead>
+        <tbody>
+        ${rows.map(q=>`
+          <tr>
+            <td style="max-width:340px"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px">${esc(q.text)}</div></td>
+            <td class="muted tiny">${q.unit}. ${esc(unitName(q.unit))}</td>
+            <td><span class="tag">${esc(SKILLS[q.skill]||q.skill||"—")}</span></td>
+            <td class="muted tiny">${esc(QTYPES[q.type]||q.type)}</td>
+            <td><span class="tag ${q.difficulty==="hard"?"red":q.difficulty==="easy"?"green":"amber"}">${esc(DIFFS[q.difficulty]||q.difficulty)}</span></td>
+            <td class="muted" style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(q.answer)||"—"}</td>
+            <td style="white-space:nowrap">
+              <button class="btn ghost sm" data-edit-q="${q.id}">تعديل</button>
+              <button class="btn danger sm" data-del-q="${q.id}">حذف</button>
+            </td>
+          </tr>`).join("") || `<tr><td colspan="7"><div class="empty">لا أسئلة مطابقة</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <div class="hint">${rows.length} سؤالاً معروضاً من أصل ${state.questions.length}.</div>`;
+}
+
+/* ============================================================
+   المفردات
+   ============================================================ */
+let vUnit = "", vSearch = "";
+
+function viewVocab(){
+  const rows = state.vocab.filter(v=>
+    (!vUnit || v.unit==vUnit) &&
+    (!vSearch || v.word.toLowerCase().includes(vSearch.toLowerCase()) || v.ar.includes(vSearch))
+  );
+  return `
+    <div class="banner">هذه الكلمات تظهر عند ضغط الطالب على أي كلمة في النصوص — ترجمة، نطق، ومرادف.</div>
+    <div class="toolbar">
+      <div class="search"><input class="input" id="vSearch" placeholder="ابحث بالكلمة أو الترجمة…" value="${esc(vSearch)}"></div>
+      <select class="select" id="vUnit" style="width:auto;min-width:170px">
+        <option value="">كل الوحدات</option>
+        ${UNITS.map(u=>`<option value="${u.n}" ${vUnit==u.n?"selected":""}>${u.n}. ${esc(u.t)}</option>`).join("")}
+      </select>
+      <span class="grow"></span>
+      <button class="btn ghost" id="vImport">⬆ استيراد JSON</button>
+      <button class="btn ghost" id="vExport">⬇ تصدير JSON</button>
+      <button class="btn primary" id="addV">＋ كلمة جديدة</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الكلمة</th><th>الترجمة</th><th>المرادف</th><th>النطق</th><th>الوحدة</th><th></th></tr></thead>
+        <tbody>
+        ${rows.map(v=>`
+          <tr>
+            <td><b style="direction:ltr;display:inline-block">${esc(v.word)}</b> <span class="tiny muted">${esc(v.pos||"")}</span></td>
+            <td>${esc(v.ar)}</td>
+            <td class="tiny">${(v.syn||[]).map(s=>`<span class="tag">${esc(s)}</span>`).join(" ")||"—"}</td>
+            <td class="tiny muted" style="direction:ltr">${esc(v.ipa||"")}</td>
+            <td class="muted tiny">${v.unit}. ${esc(unitName(v.unit))}</td>
+            <td style="white-space:nowrap">
+              <button class="btn ghost sm" data-edit-v="${v.id}">تعديل</button>
+              <button class="btn danger sm" data-del-v="${v.id}">حذف</button>
+            </td>
+          </tr>`).join("") || `<tr><td colspan="6"><div class="empty">لا كلمات مطابقة</div></td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <div class="hint">${rows.length} كلمة معروضة من أصل ${state.vocab.length}.</div>`;
+}
+
+/* ============================================================
+   الألعاب
+   ============================================================ */
+function viewGames(){
+  return `
+    <div class="banner">تعطيل لعبة يخفيها من واجهة الطالب فوراً دون حذف أسئلتها.</div>
+    <div class="grid cards-3">
+      ${state.games.map(g=>`
+        <div class="card"><div class="pad">
+          <div style="display:flex;align-items:flex-start;gap:10px">
+            <div style="font-size:24px">🎮</div>
+            <div style="flex:1">
+              <b style="font-size:14px">${esc(g.name)}</b>
+              <div class="tiny muted" style="margin-top:3px;line-height:1.6">${esc(g.desc)}</div>
+            </div>
+            <label class="switch"><input type="checkbox" data-toggle-game="${g.id}" ${g.active?"checked":""}><span></span></label>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
+            <span class="tag ${g.active?"green":"red"}">${g.active?"مفعّلة":"معطّلة"}</span>
+            <span class="tag">${state.questions.length} سؤال متاح</span>
+            <span class="grow"></span>
+            <button class="btn ghost sm" data-edit-game="${g.id}">تعديل</button>
+          </div>
+        </div></div>`).join("")}
+    </div>`;
+}
+
+/* ============================================================
+   الإعدادات
+   ============================================================ */
+function viewSettings(){
+  const s = state.settings;
+  return `
+    <div class="grid cards-2">
+      <div class="card"><div class="pad">
+        <h3>هوية التطبيق</h3>
+        <div class="field"><label>اسم التطبيق</label><input class="input" id="appName" value="${esc(s.appName)}"></div>
+        <div class="field"><label>اللون الأساسي</label><input class="input" type="color" id="primary" value="${esc(s.primary)}" style="height:44px;padding:4px"></div>
+        <div class="field"><label>رابط الدعم (واتساب/تيليجرام)</label><input class="input" id="support" value="${esc(s.support)}" placeholder="https://wa.me/..."></div>
+        <button class="btn primary" id="saveBrand">حفظ</button>
+      </div></div>
+
+      <div class="card"><div class="pad">
+        <h3>الحالة التقنية</h3>
+        <div class="kv"><span>مصدر البيانات</span><b>localStorage (تجريبي)</b></div>
+        <div class="kv"><span>الطلاب</span><b>${state.students.length}</b></div>
+        <div class="kv"><span>الأسئلة</span><b>${state.questions.length}</b></div>
+        <div class="kv"><span>المفردات</span><b>${state.vocab.length}</b></div>
+        <div class="kv"><span>الإعلانات</span><b>${state.ads.length}</b></div>
+        <div class="hint">للانتقال إلى Firebase: استبدل دالتي load/save بنداءات Firestore فقط، والواجهة جاهزة.</div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn ghost sm" id="exportAll">⬇ نسخة احتياطية JSON</button>
+          <button class="btn ghost sm" id="importAll">⬆ استعادة</button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="card" style="margin-top:14px"><div class="pad">
+      <h3>سجل آخر العمليات</h3>
+      ${(state.logs||[]).slice(0,8).map(l=>`<div class="kv"><span>${esc(l.action)}</span><span class="tiny muted">${new Date(l.at).toLocaleString("ar-SY")}</span></div>`).join("") || '<div class="tiny muted">لا عمليات مسجلة بعد.</div>'}
+    </div></div>
+
+    <div class="danger-zone" style="margin-top:14px">
+      <h3>منطقة الخطر</h3>
+      <p class="tiny muted" style="margin-top:-4px">إعادة التهيئة تحذف كل التعديلات وتعيد البيانات التجريبية.</p>
+      <button class="btn danger sm" id="resetAll">إعادة تهيئة البيانات</button>
+    </div>`;
+}
+
+/* ============================================================
+   ربط الأحداث
+   ============================================================ */
+function bindView(){
+  // عام: أزرار الانتقال
+  $$("#view [data-go]").forEach(b=>b.onclick=()=>setView(b.dataset.go));
+
+  if (view==="control") bindControl();
+  if (view==="ads") bindAds();
+  if (view==="students") bindStudents();
+  if (view==="questions") bindQuestions();
+  if (view==="vocab") bindVocab();
+  if (view==="games") bindGames();
+  if (view==="settings") bindSettings();
+}
+
+/* ---------- control ---------- */
+function bindControl(){
+  $("#swOpen").onchange = e => {
+    state.settings.appOpen = e.target.checked;
+    log(e.target.checked?"فتح التطبيق":"إغلاق التطبيق");
+    save(); updateStatusPill(); toast(e.target.checked?"تم فتح التطبيق":"تم إغلاق التطبيق");
+  };
+  $("#swReg").onchange = e => { state.settings.registrationOpen = e.target.checked; save(); toast("تم الحفظ"); };
+  $("#swAds").onchange = e => { state.settings.adsEnabled = e.target.checked; save(); toast("تم الحفظ"); };
+
+  $("#regenCode").onclick = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let s = "EMAR-";
+    for (let i=0;i<4;i++) s += chars[Math.floor(Math.random()*chars.length)];
+    $("#codeVal").value = s;
+  };
+  $("#copyCode").onclick = async () => {
+    try{ await navigator.clipboard.writeText($("#codeVal").value); toast("تم نسخ الرمز"); }
+    catch(e){ $("#codeVal").select(); toast("انسخ الرمز يدوياً"); }
+  };
+  $("#saveCode").onclick = () => {
+    const v = $("#codeVal").value.trim();
+    if (v.length < 4) return toast("الرمز قصير جداً");
+    state.settings.accessCode = v;
+    sessionStorage.setItem(AUTH, v);
+    $("#hintCode").textContent = v;
+    log("تغيير رمز الدخول");
+    save(); toast("تم تحديث رمز الدخول");
+  };
+  $("#saveAnnounce").onclick = () => { state.settings.announcement = $("#announce").value.trim(); save(); toast("تم حفظ الإعلان"); };
+  $("#saveMaint").onclick = () => { state.settings.maintenanceMsg = $("#maintMsg").value.trim(); save(); toast("تم حفظ رسالة الصيانة"); };
+}
+
+/* ---------- ads ---------- */
+function bindAds(){
+  $("#addAd").onclick = () => adForm();
+  $$("[data-edit-ad]").forEach(b=>b.onclick=()=>adForm(state.ads.find(a=>a.id===b.dataset.editAd)));
+  $$("[data-del-ad]").forEach(b=>b.onclick=()=>{
+    const a = state.ads.find(x=>x.id===b.dataset.delAd);
+    confirmBox("حذف إعلان", `سيتم حذف «${esc(a.title)}» نهائياً.`, ()=>{
+      state.ads = state.ads.filter(x=>x.id!==a.id); save(); log("حذف إعلان"); render(); toast("تم حذف الإعلان");
+    });
+  });
+  $$("[data-toggle-ad]").forEach(cb=>cb.onchange=()=>{
+    const a = state.ads.find(x=>x.id===cb.dataset.toggleAd);
+    a.active = cb.checked; save(); log("تغيير حالة إعلان"); render(); toast(a.active?"تم تفعيل الإعلان":"تم إيقاف الإعلان");
+  });
+}
+function adForm(ad){
+  const a = ad || {id:uid("a"),title:"",body:"",image:"",link:"",placement:"home",active:true,start:"",end:""};
+  const root = openModal({
+    title: ad?"تعديل إعلان":"إعلان جديد",
+    body:`
+      <div class="form-grid">
+        <div class="field full"><label>العنوان</label><input class="input" id="adTitle" value="${esc(a.title)}"></div>
+        <div class="field full"><label>النص</label><textarea class="input" id="adBody" rows="3">${esc(a.body)}</textarea></div>
+        <div class="field full"><label>رابط الصورة (اختياري)</label><input class="input" id="adImage" value="${esc(a.image)}" placeholder="https://..."></div>
+        <div class="field full"><label>الرابط عند الضغط (اختياري)</label><input class="input" id="adLink" value="${esc(a.link)}" placeholder="https://..."></div>
+        <div class="field"><label>مكان الظهور</label><select class="select" id="adPlace">
+          ${Object.entries(PLACEMENTS).map(([k,v])=>`<option value="${k}" ${a.placement===k?"selected":""}>${v}</option>`).join("")}
+        </select></div>
+        <div class="field"><label>الحالة</label><label class="inline-check" style="padding-top:8px"><input type="checkbox" id="adActive" ${a.active?"checked":""}> نشط</label></div>
+        <div class="field"><label>من تاريخ</label><input class="input" type="date" id="adStart" value="${esc(a.start||"")}"></div>
+        <div class="field"><label>إلى تاريخ</label><input class="input" type="date" id="adEnd" value="${esc(a.end||"")}"></div>
+      </div>`,
+    footer:`<button class="btn primary" id="adSave">حفظ الإعلان</button><button class="btn ghost" data-close>إلغاء</button>`
+  });
+  root.querySelector("#adSave").onclick = () => {
+    const obj = {
+      id:a.id,
+      title:$("#adTitle").value.trim(),
+      body:$("#adBody").value.trim(),
+      image:$("#adImage").value.trim(),
+      link:$("#adLink").value.trim(),
+      placement:$("#adPlace").value,
+      active:$("#adActive").checked,
+      start:$("#adStart").value,
+      end:$("#adEnd").value
+    };
+    if (!obj.title) return toast("العنوان مطلوب");
+    if (ad) Object.assign(a, obj); else state.ads.unshift(obj);
+    save(); log(ad?"تعديل إعلان":"إضافة إعلان"); closeModal(); render(); toast("تم الحفظ");
+  };
+}
+
+/* ---------- students ---------- */
+function bindStudents(){
+  const si = $("#stuSearch");
+  si.oninput = e => { stuQuery = e.target.value; render(); const el=$("#stuSearch"); el.focus(); el.setSelectionRange(el.value.length,el.value.length); };
+  $("#stuClass").onchange = e => { stuClass = e.target.value; render(); };
+
+  $("#checkAll").onchange = e => {
+    const rows = filteredStudents();
+    if (e.target.checked) rows.forEach(s=>stuSelected.add(s.id)); else stuSelected.clear();
+    render();
+  };
+  $$("[data-sel]").forEach(cb=>cb.onchange=()=>{
+    if (cb.checked) stuSelected.add(cb.dataset.sel); else stuSelected.delete(cb.dataset.sel);
+    render();
+  });
+  const bd = $("#bulkDel");
+  if (bd) bd.onclick = ()=>confirmBox("حذف طلاب", `سيتم حذف ${stuSelected.size} طالباً نهائياً.`, ()=>{
+    state.students = state.students.filter(s=>!stuSelected.has(s.id));
+    stuSelected.clear(); save(); log("حذف طلاب"); render(); toast("تم الحذف");
+  });
+  const bc = $("#bulkClear");
+  if (bc) bc.onclick = ()=>{ stuSelected.clear(); render(); };
+
+  $$("[data-student]").forEach(b=>b.onclick=()=>studentProfile(b.dataset.student));
+  $$("[data-block]").forEach(b=>b.onclick=()=>{
+    const s = state.students.find(x=>x.id===b.dataset.block);
+    s.status = s.status==="blocked" ? "active" : "blocked";
+    save(); log((s.status==="blocked"?"حظر":"فك حظر")+" طالب"); render();
+    toast(s.status==="blocked"?"تم حظر الطالب":"تم فك الحظر");
+  });
+
+  $("#addStudent").onclick = studentForm;
+  $("#exportCsv").onclick = () => {
+    const rows = filteredStudents();
+    if (!rows.length) return toast("لا بيانات للتصدير");
+    const head = ["الاسم","الصف","XP","التقدم %","الوحدات المنجزة","الحالة","آخر دخول"];
+    const csv = "\uFEFF" + [head, ...rows.map(s=>[
+      s.name,s.cls,s.xp,s.progress,s.unitsDone,
+      s.status==="blocked"?"محظور":s.status==="at_risk"?"بحاجة متابعة":"نشط",
+      fmtDate(s.lastActive)
+    ])].map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\r\n");
+    download("emar_students_"+new Date().toISOString().slice(0,10)+".csv", csv, "text/csv;charset=utf-8");
+    toast("تم تصدير CSV");
+  };
+  $("#exportPdf").onclick = () => exportStudentsPDF(filteredStudents());
+}
+function filteredStudents(){
+  return state.students.filter(s=>
+    (!stuClass || s.cls===stuClass) &&
+    (!stuQuery || s.name.includes(stuQuery) || s.cls.includes(stuQuery))
+  );
+}
+function studentProfile(id){
+  const s = state.students.find(x=>x.id===id);
+  openModal({
+    title:"ملف الطالب",
+    body:`
+      <div class="kv"><span>الاسم</span><b>${esc(s.name)}</b></div>
+      <div class="kv"><span>الصف</span><b>${esc(s.cls)}</b></div>
+      <div class="kv"><span>نقاط الخبرة</span><b>${s.xp} XP</b></div>
+      <div class="kv"><span>الوحدات المنجزة</span><b>${s.unitsDone} / 12</b></div>
+      <div class="kv"><span>نسبة التقدم</span><b>${s.progress}%</b></div>
+      <div class="kv"><span>آخر دخول</span><b>${fmtDate(s.lastActive)}</b></div>
+      <div class="kv"><span>الحالة</span><b>${s.status==="blocked"?"محظور":s.status==="at_risk"?"بحاجة متابعة":"نشط"}</b></div>`,
+    footer:`<button class="btn ghost" data-close>إغلاق</button>`
+  });
+}
+function studentForm(){
+  const root = openModal({
+    title:"إضافة طالب",
+    body:`
+      <div class="form-grid">
+        <div class="field full"><label>الاسم الكامل</label><input class="input" id="stName"></div>
+        <div class="field"><label>الصف</label><input class="input" id="stCls" value="ثالث أدبي أ"></div>
+        <div class="field"><label>XP الابتدائي</label><input class="input" type="number" id="stXp" value="0"></div>
+      </div>`,
+    footer:`<button class="btn primary" id="stSave">إضافة</button><button class="btn ghost" data-close>إلغاء</button>`
+  });
+  root.querySelector("#stSave").onclick = () => {
+    const name = $("#stName").value.trim();
+    if (!name) return toast("الاسم مطلوب");
+    state.students.unshift({
+      id:uid("s"), name, cls:$("#stCls").value.trim()||"ثالث أدبي أ",
+      xp:Number($("#stXp").value)||0, progress:0, unitsDone:0,
+      status:"active", lastActive:new Date().toISOString()
+    });
+    save(); log("إضافة طالب"); closeModal(); render(); toast("تمت إضافة الطالب");
+  };
+}
+function exportStudentsPDF(rows){
+  const w = window.open("", "_blank");
+  if (!w) return toast("اسمح بالنوافذ المنبثقة للتصدير");
+  const body = rows.map((s,i)=>`<tr>
+    <td>${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.cls)}</td>
+    <td>${s.xp}</td><td>${s.progress}%</td><td>${s.unitsDone}/12</td>
+    <td>${s.status==="blocked"?"محظور":s.status==="at_risk"?"بحاجة متابعة":"نشط"}</td>
+    <td>${fmtDate(s.lastActive)}</td></tr>`).join("");
+  w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
+    <title>تقرير الطلاب — Emar Quest</title>
+    <style>
+      body{font-family:Tahoma,"Segoe UI",sans-serif;color:#152430;padding:24px}
+      h1{font-size:20px;margin:0 0 4px}
+      .sub{color:#6b7c8a;font-size:12px;margin-bottom:18px}
+      table{width:100%;border-collapse:collapse;font-size:12px}
+      th,td{border:1px solid #d7e0e7;padding:8px;text-align:right}
+      th{background:#0f766e;color:#fff;font-size:11px}
+      tr:nth-child(even) td{background:#f6fafb}
+      .foot{margin-top:18px;font-size:10.5px;color:#8794a0;display:flex;justify-content:space-between}
+      @media print{@page{size:A4;margin:12mm}}
+    </style></head><body>
+    <h1>تقرير الطلاب — Emar Quest</h1>
+    <div class="sub">الصف الثالث الثانوي الأدبي · عدد الطلاب: ${rows.length} · تاريخ التصدير: ${new Date().toLocaleString("ar-SY")}</div>
+    <table><thead><tr>
+      <th>#</th><th>الاسم</th><th>الصف</th><th>XP</th><th>التقدم</th><th>الوحدات</th><th>الحالة</th><th>آخر دخول</th>
+    </tr></thead><tbody>${body}</tbody></table>
+    <div class="foot"><span>Emar Quest — لوحة تحكم المدير</span><span>صفحة 1</span></div>
+    <script>setTimeout(function(){window.print()},350)<\/script>
+    </body></html>`);
+  w.document.close();
+}
+
+/* ---------- questions ---------- */
+function bindQuestions(){
+  const si = $("#qSearch");
+  si.oninput = e => { qSearch = e.target.value; render(); const el=$("#qSearch"); el.focus(); el.setSelectionRange(el.value.length,el.value.length); };
+  $("#qUnit").onchange = e => { qUnit = e.target.value; render(); };
+  $("#qType").onchange = e => { qType = e.target.value; render(); };
+  $("#addQ").onclick = () => questionForm();
+  $$("[data-edit-q]").forEach(b=>b.onclick=()=>questionForm(state.questions.find(q=>q.id===b.dataset.editQ)));
+  $$("[data-del-q]").forEach(b=>b.onclick=()=>{
+    const q = state.questions.find(x=>x.id===b.dataset.delQ);
+    confirmBox("حذف سؤال", "سيُحذف السؤال من البنك ومن كل الألعاب والاختبارات.", ()=>{
+      state.questions = state.questions.filter(x=>x.id!==q.id); save(); log("حذف سؤال"); render(); toast("تم حذف السؤال");
+    });
+  });
+  $("#qExport").onclick = () => {
+    download("emar_questions_"+Date.now()+".json", JSON.stringify(state.questions, null, 2), "application/json");
+    toast("تم تصدير الأسئلة");
+  };
+  $("#qImport").onclick = () => importJSON("أسئلة", arr=>{
+    const items = arr.map(q=>({
+      id:uid("q"),
+      unit:Number(q.unit)||1, lesson:q.lesson||"Imported", skill:q.skill||"reading",
+      type:q.type||"mcq", difficulty:q.difficulty||"medium",
+      text:q.text||q.question||"", options:q.options||[], answer:q.answer||"",
+      explanation:q.explanation||"", points:q.points||2
+    })).filter(q=>q.text);
+    state.questions.push(...items); save(); log("استيراد أسئلة"); render();
+    toast("تم استيراد "+items.length+" سؤالاً");
+  });
+}
+function questionForm(q){
+  const isEdit = !!q;
+  const d = q || {unit:1,lesson:"",skill:"reading",type:"mcq",difficulty:"medium",text:"",options:[],answer:"",explanation:"",points:2};
+  const root = openModal({
+    title: isEdit?"تعديل سؤال":"سؤال جديد",
+    wide:true,
+    body:`
+      <div class="form-grid">
+        <div class="field"><label>الوحدة</label><select class="select" id="fUnit">
+          ${UNITS.map(u=>`<option value="${u.n}" ${d.unit==u.n?"selected":""}>${u.n}. ${esc(u.t)}</option>`).join("")}
+        </select></div>
+        <div class="field"><label>الدرس</label><input class="input" id="fLesson" value="${esc(d.lesson)}" placeholder="مثال: Reading"></div>
+        <div class="field"><label>المهارة</label><select class="select" id="fSkill">
+          ${Object.entries(SKILLS).map(([k,v])=>`<option value="${k}" ${d.skill===k?"selected":""}>${v}</option>`).join("")}
+        </select></div>
+        <div class="field"><label>نوع السؤال</label><select class="select" id="fType">
+          ${Object.entries(QTYPES).map(([k,v])=>`<option value="${k}" ${d.type===k?"selected":""}>${v}</option>`).join("")}
+        </select></div>
+        <div class="field"><label>الصعوبة</label><select class="select" id="fDiff">
+          ${Object.entries(DIFFS).map(([k,v])=>`<option value="${k}" ${d.difficulty===k?"selected":""}>${v}</option>`).join("")}
+        </select></div>
+        <div class="field"><label>الدرجة</label><input class="input" type="number" id="fPoints" value="${d.points||2}"></div>
+        <div class="field full"><label>نص السؤال</label><textarea class="input" id="fText" rows="2">${esc(d.text)}</textarea></div>
+        <div class="field full"><label>الخيارات (سطر لكل خيار)</label><textarea class="input" id="fOptions" rows="4" placeholder="خيار 1&#10;خيار 2&#10;خيار 3&#10;خيار 4">${esc((d.options||[]).join("\n"))}</textarea></div>
+        <div class="field full"><label>الإجابة الصحيحة</label><input class="input" id="fAnswer" value="${esc(d.answer)}"></div>
+        <div class="field full"><label>الشرح (اختياري)</label><textarea class="input" id="fExpl" rows="2">${esc(d.explanation)}</textarea></div>
+      </div>`,
+    footer:`<button class="btn primary" id="fSave">${isEdit?"حفظ التعديل":"إضافة السؤال"}</button><button class="btn ghost" data-close>إلغاء</button>`
+  });
+  root.querySelector("#fSave").onclick = () => {
+    const obj = {
+      unit:Number($("#fUnit").value),
+      lesson:$("#fLesson").value.trim(),
+      skill:$("#fSkill").value,
+      type:$("#fType").value,
+      difficulty:$("#fDiff").value,
+      points:Number($("#fPoints").value)||2,
+      text:$("#fText").value.trim(),
+      options:$("#fOptions").value.split("\n").map(x=>x.trim()).filter(Boolean),
+      answer:$("#fAnswer").value.trim(),
+      explanation:$("#fExpl").value.trim()
+    };
+    if (!obj.text) return toast("نص السؤال مطلوب");
+    if (isEdit) Object.assign(q, obj);
+    else state.questions.unshift(Object.assign({id:uid("q")}, obj));
+    save(); log(isEdit?"تعديل سؤال":"إضافة سؤال"); closeModal(); render(); toast("تم الحفظ");
+  };
+}
+
+/* ---------- vocab ---------- */
+function bindVocab(){
+  const si = $("#vSearch");
+  si.oninput = e => { vSearch = e.target.value; render(); const el=$("#vSearch"); el.focus(); el.setSelectionRange(el.value.length,el.value.length); };
+  $("#vUnit").onchange = e => { vUnit = e.target.value; render(); };
+  $("#addV").onclick = () => vocabForm();
+  $$("[data-edit-v]").forEach(b=>b.onclick=()=>vocabForm(state.vocab.find(v=>v.id===b.dataset.editV)));
+  $$("[data-del-v]").forEach(b=>b.onclick=()=>{
+    const v = state.vocab.find(x=>x.id===b.dataset.delV);
+    confirmBox("حذف كلمة", `سيتم حذف «${esc(v.word)}» من القاموس.`, ()=>{
+      state.vocab = state.vocab.filter(x=>x.id!==v.id); save(); log("حذف كلمة"); render(); toast("تم الحذف");
+    });
+  });
+  $("#vExport").onclick = () => {
+    download("emar_vocab_"+Date.now()+".json", JSON.stringify(state.vocab, null, 2), "application/json");
+    toast("تم التصدير");
+  };
+  $("#vImport").onclick = () => importJSON("مفردات", arr=>{
+    const items = arr.map(v=>({
+      id:uid("v"), unit:Number(v.unit)||1, word:v.word||"", ar:v.ar||"",
+      ipa:v.ipa||"", pos:v.pos||"", syn:Array.isArray(v.syn)?v.syn:(v.syn?String(v.syn).split("|"):[]),
+      ex:v.ex||v.example||""
+    })).filter(v=>v.word);
+    state.vocab.push(...items); save(); log("استيراد مفردات"); render();
+    toast("تم استيراد "+items.length+" كلمة");
+  });
+}
+function vocabForm(v){
+  const isEdit = !!v;
+  const d = v || {unit:1,word:"",ar:"",ipa:"",pos:"noun",syn:[],ex:""};
+  const root = openModal({
+    title:isEdit?"تعديل كلمة":"كلمة جديدة",
+    body:`
+      <div class="form-grid">
+        <div class="field"><label>الوحدة</label><select class="select" id="vU">
+          ${UNITS.map(u=>`<option value="${u.n}" ${d.unit==u.n?"selected":""}>${u.n}. ${esc(u.t)}</option>`).join("")}
+        </select></div>
+        <div class="field"><label>نوع الكلمة</label><input class="input" id="vPos" value="${esc(d.pos)}" placeholder="noun / verb / adjective"></div>
+        <div class="field"><label>الكلمة</label><input class="input" id="vWord" value="${esc(d.word)}" style="direction:ltr"></div>
+        <div class="field"><label>الترجمة العربية</label><input class="input" id="vAr" value="${esc(d.ar)}"></div>
+        <div class="field"><label>النطق (IPA)</label><input class="input" id="vIpa" value="${esc(d.ipa)}" style="direction:ltr" placeholder="/ˈtrɪv.i.əl/"></div>
+        <div class="field"><label>المرادفات (افصل بـ |)</label><input class="input" id="vSyn" value="${esc((d.syn||[]).join(" | "))}" style="direction:ltr"></div>
+        <div class="field full"><label>مثال إنجليزي</label><input class="input" id="vEx" value="${esc(d.ex)}" style="direction:ltr"></div>
+      </div>`,
+    footer:`<button class="btn primary" id="vSave">${isEdit?"حفظ":"إضافة"}</button><button class="btn ghost" data-close>إلغاء</button>`
+  });
+  root.querySelector("#vSave").onclick = () => {
+    const obj = {
+      unit:Number($("#vU").value),
+      pos:$("#vPos").value.trim(),
+      word:$("#vWord").value.trim(),
+      ar:$("#vAr").value.trim(),
+      ipa:$("#vIpa").value.trim(),
+      syn:$("#vSyn").value.split("|").map(x=>x.trim()).filter(Boolean),
+      ex:$("#vEx").value.trim()
+    };
+    if (!obj.word || !obj.ar) return toast("الكلمة والترجمة مطلوبتان");
+    if (isEdit) Object.assign(v, obj);
+    else state.vocab.unshift(Object.assign({id:uid("v")}, obj));
+    save(); log(isEdit?"تعديل كلمة":"إضافة كلمة"); closeModal(); render(); toast("تم الحفظ");
+  };
+}
+
+/* ---------- games ---------- */
+function bindGames(){
+  $$("[data-toggle-game]").forEach(cb=>cb.onchange=()=>{
+    const g = state.games.find(x=>x.id===cb.dataset.toggleGame);
+    g.active = cb.checked; save(); log((g.active?"تفعيل":"تعطيل")+" لعبة "+g.name);
+    render(); toast(g.active?"تم تفعيل اللعبة":"تم تعطيل اللعبة");
+  });
+  $$("[data-edit-game]").forEach(b=>b.onclick=()=>{
+    const g = state.games.find(x=>x.id===b.dataset.editGame);
+    const root = openModal({
+      title:"تعديل لعبة",
+      body:`
+        <div class="field"><label>الاسم</label><input class="input" id="gName" value="${esc(g.name)}"></div>
+        <div class="field"><label>الوصف</label><textarea class="input" id="gDesc" rows="2">${esc(g.desc)}</textarea></div>
+        <div class="field"><label>النطاق</label><select class="select" id="gScope">
+          <option value="all" ${g.scope==="all"?"selected":""}>كل الوحدات</option>
+          ${UNITS.map(u=>`<option value="${u.n}" ${g.scope==u.n?"selected":""}>${u.n}. ${esc(u.t)}</option>`).join("")}
+        </select></div>`,
+      footer:`<button class="btn primary" id="gSave">حفظ</button><button class="btn ghost" data-close>إلغاء</button>`
+    });
+    root.querySelector("#gSave").onclick = () => {
+      g.name = $("#gName").value.trim();
+      g.desc = $("#gDesc").value.trim();
+      g.scope = $("#gScope").value;
+      save(); closeModal(); render(); toast("تم الحفظ");
+    };
+  });
+}
+
+/* ---------- settings ---------- */
+function bindSettings(){
+  $("#saveBrand").onclick = () => {
+    state.settings.appName = $("#appName").value.trim() || "Emar Quest";
+    state.settings.primary = $("#primary").value;
+    state.settings.support = $("#support").value.trim();
+    save(); toast("تم حفظ الهوية");
+  };
+  $("#exportAll").onclick = () => {
+    download("emar_backup_"+Date.now()+".json", JSON.stringify(state,null,2), "application/json");
+    toast("تم تنزيل النسخة الاحتياطية");
+  };
+  $("#importAll").onclick = () => importJSON("نسخة احتياطية", data=>{
+    if (data && data.settings && data.students){
+      state = Object.assign(seed(), data);
+      save(); render(); toast("تمت الاستعادة");
+    } else toast("ملف غير صالح");
+  });
+  $("#resetAll").onclick = () => confirmBox("إعادة تهيئة", "ستُحذف كل البيانات والتعديلات وتعود البيانات التجريبية.", ()=>{
+    state = seed(); save(); render(); toast("تمت إعادة التهيئة");
+  }, "نعم، أعد التهيئة");
+}
+
+/* ---------- import helper ---------- */
+function importJSON(label, onData){
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".json,application/json";
+  inp.onchange = () => {
+    const f = inp.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try{
+        const data = JSON.parse(r.result);
+        const arr = Array.isArray(data) ? data : (data.questions || data.items || data.vocab || []);
+        if (!Array.isArray(arr)) return toast("صيغة غير مدعومة");
+        onData(arr);
+      }catch(e){ toast("تعذّر قراءة الملف: JSON غير صالح"); }
+    };
+    r.readAsText(f, "utf-8");
+  };
+  inp.click();
+}
+
+/* ============================================================
+   تشغيل
+   ============================================================ */
+$("#logoutBtn").onclick = () => {
+  sessionStorage.removeItem(AUTH);
+  $("#app").classList.remove("on");
+  $("#login").style.display = "";
+  $("#codeInput").value = "";
+  $("#loginErr").textContent = "";
+};
+// Esc لإغلاق النوافذ
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); });
+
+bootLogin();
+save();
+</script>
+</body>
+</html>

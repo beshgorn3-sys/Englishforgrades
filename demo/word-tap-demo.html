@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emar Quest — نموذج: اضغط أي كلمة</title>
+<style>
+  :root{
+    --ink:#182431; --muted:#61707f; --line:#e3e8ee;
+    --paper:#f7f4ee; --card:#fffdf9;
+    --teal:#0f766e; --teal-soft:#e6f4f1;
+    --amber:#b45309; --amber-soft:#fdf1e0;
+    --shadow:0 18px 45px rgba(16,32,48,.16), 0 2px 6px rgba(16,32,48,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .topbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;align-items:center;gap:12px;
+    padding:12px 16px;background:rgba(247,244,238,.92);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px}
+  .logo{
+    width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--teal),#14b8a6);color:#fff;font-size:16px;font-weight:900;
+    box-shadow:0 4px 10px rgba(15,118,110,.28);
+  }
+  .brand small{display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:1px}
+  .spacer{flex:1}
+  .pill{
+    border:1px solid var(--line);background:#fff;border-radius:999px;
+    padding:7px 12px;font-size:13px;font-weight:700;color:var(--ink);
+    cursor:pointer;display:flex;align-items:center;gap:7px;
+  }
+  .pill:hover{border-color:#cfd8e2}
+  .pill b{color:var(--teal)}
+  .wrap{max-width:860px;margin:0 auto;padding:22px 16px 90px}
+  .crumb{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin-bottom:10px}
+  .crumb b{color:var(--ink)}
+  .unit-head{
+    display:flex;align-items:flex-end;justify-content:space-between;gap:14px;
+    margin-bottom:14px;flex-wrap:wrap;
+  }
+  .unit-head h1{margin:0;font-size:24px;letter-spacing:.2px}
+  .unit-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .badge{
+    background:var(--teal-soft);color:var(--teal);border:1px solid #cfe9e4;
+    font-size:12px;font-weight:800;padding:6px 11px;border-radius:999px;
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:20px;
+    box-shadow:0 1px 0 rgba(255,255,255,.8) inset, 0 8px 24px rgba(20,40,60,.06);
+    overflow:hidden;
+  }
+  .card-head{
+    display:flex;align-items:center;gap:10px;padding:14px 18px;
+    border-bottom:1px dashed var(--line);background:linear-gradient(#fffdfa,#fbf8f2);
+  }
+  .kicker{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--amber)}
+  .card-head .spacer{flex:1}
+  .hint{font-size:12px;color:var(--muted)}
+  .passage{
+    direction:ltr;text-align:left;padding:22px 24px 26px;font-size:19px;line-height:1.95;
+    color:#1d2833;font-family:Georgia,"Times New Roman",serif;
+  }
+  .passage p{margin:0 0 1.15em}
+  .passage p:last-child{margin-bottom:0}
+  .passage .title{font-weight:700;font-size:21px;letter-spacing:.2px;margin-bottom:.5em}
+  .w{
+    cursor:pointer;border-radius:6px;padding:0 1px;
+    transition:background .15s, box-shadow .15s, color .15s;
+  }
+  .w:hover{background:#ffe9c7;box-shadow:0 0 0 3px #ffe9c7}
+  .w.active{background:#0f766e;color:#fff;box-shadow:0 0 0 3px #0f766e}
+  .w.saved{border-bottom:2px dotted #0f766e}
+  .noentry{color:#9aa7b4;border-bottom:1px dotted #c8d2dc}
+  /* popover */
+  .pop{
+    position:fixed;z-index:80;width:320px;max-width:calc(100vw - 24px);
+    background:#fff;border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--shadow);padding:14px 14px 12px;
+    opacity:0;transform:translateY(6px) scale(.98);pointer-events:none;
+    transition:opacity .16s, transform .16s;
+  }
+  .pop.show{opacity:1;transform:none;pointer-events:auto}
+  .pop .head{display:flex;align-items:flex-start;gap:10px}
+  .pop .word{font-size:22px;font-weight:800;letter-spacing:.2px;line-height:1.2;direction:ltr}
+  .pop .ipa{font-size:13px;color:var(--muted);direction:ltr;margin-top:2px}
+  .pop .pos{font-size:11px;color:var(--muted);font-style:italic;direction:ltr}
+  .icon-btn{
+    border:1px solid var(--line);background:#fff;border-radius:10px;width:38px;height:38px;
+    display:grid;place-items:center;cursor:pointer;font-size:17px;flex:0 0 auto;color:var(--teal);
+  }
+  .icon-btn:hover{background:var(--teal-soft);border-color:#cfe9e4}
+  .pop .close{margin-inline-start:auto;color:var(--muted);font-size:18px}
+  .ar{
+    margin-top:10px;font-size:17px;font-weight:700;color:#0b3b36;
+    background:var(--teal-soft);border-radius:10px;padding:9px 11px;
+  }
+  .row{margin-top:10px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .row b{color:var(--ink);font-size:13px}
+  .syn{
+    background:var(--amber-soft);color:#7c3a06;border:1px solid #f6dfc0;
+    padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;direction:ltr;
+  }
+  .ex{
+    margin-top:10px;font-size:12.5px;color:#3d4b59;direction:ltr;text-align:left;
+    border-inline-start:3px solid var(--line);padding-inline-start:9px;line-height:1.6;
+  }
+  .actions{display:flex;gap:8px;margin-top:12px}
+  .btn{
+    flex:1;border:0;border-radius:11px;padding:10px 12px;font-weight:800;font-size:13px;
+    cursor:pointer;font-family:inherit;
+  }
+  .btn.primary{background:var(--teal);color:#fff;box-shadow:0 6px 14px rgba(15,118,110,.25)}
+  .btn.primary:hover{background:#0b5f58}
+  .btn.ghost{background:#f2f5f8;color:#31404f}
+  .btn.ghost:hover{background:#e8edf2}
+  /* saved drawer */
+  .drawer{
+    position:fixed;inset:0;z-index:90;display:none;
+  }
+  .drawer.open{display:block}
+  .drawer .scrim{position:absolute;inset:0;background:rgba(16,28,40,.42)}
+  .drawer .panel{
+    position:absolute;inset-inline-end:0;top:0;bottom:0;width:min(420px,100%);
+    background:#fff;box-shadow:-20px 0 50px rgba(0,0,0,.18);display:flex;flex-direction:column;
+    animation:slide .2s ease-out;
+  }
+  @keyframes slide{from{transform:translateX(-18px);opacity:.6}to{transform:none;opacity:1}}
+  .drawer header{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .drawer header h3{margin:0;font-size:17px}
+  .drawer .list{overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .word-row{
+    display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+  }
+  .word-row .t{font-weight:800;direction:ltr}
+  .word-row .a{font-size:12px;color:var(--muted)}
+  .word-row .rm{margin-inline-start:auto;border:0;background:none;color:#b42318;cursor:pointer;font-size:16px}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:30px 10px}
+  .footnote{
+    margin-top:16px;font-size:12px;color:var(--muted);line-height:1.8;
+    display:flex;gap:8px;align-items:flex-start;
+  }
+  .footnote .dot{width:7px;height:7px;border-radius:50%;background:var(--amber);margin-top:8px;flex:0 0 auto}
+  @media (max-width:640px){
+    .passage{font-size:18px;padding:18px 16px 22px}
+    .pop{width:auto;left:10px !important;right:10px;top:auto !important;bottom:10px;transform:translateY(10px)}
+    .pop.show{transform:none}
+    .topbar{padding:10px 12px}
+    .brand small{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">E</div>
+    <div>Emar Quest<small>كتاب الأنشطة — الصف الثالث الثانوي الأدبي</small></div>
+  </div>
+  <div class="spacer"></div>
+  <button class="pill" id="openSaved">📚 مفرداتي <b id="savedCount">0</b></button>
+</div>
+
+<div class="wrap">
+  <div class="crumb">الوحدة ١ · <b>Life Choices</b> · Reading</div>
+  <div class="unit-head">
+    <div>
+      <h1>A Learned Lesson is a Good Lesson</h1>
+      <p>اضغط على أي كلمة لترى ترجمتها ونطقها ومرادفها.</p>
+    </div>
+    <div class="badge">نموذج تجريبي</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="kicker">Reading</span>
+      <span class="spacer"></span>
+      <span class="hint">🔊 اضغط أي كلمة</span>
+    </div>
+    <div class="passage" id="passage">
+      <p class="title">A Learned Lesson is a Good Lesson</p>
+      <p>Most people think that education is limited to schools only, but the truth is that there are lessons that we can only learn from life, and they may be more important than those learnt at schools. Life lessons are sometimes painful before they are acquired, and in order to avoid this, we must benefit from the experiences of others.</p>
+      <p>We shouldn't pay too much attention to the trivial things that are not important and waste our time and effort. Since life is so unpredictable, we must not live on expectations only and meet everything new in life with optimism and positive thinking.</p>
+      <p>There is no word more boring and monotonous than the word "I". We must be confident of ourselves, but that does not mean we talk about ourselves and our accomplishments all the time, as this inherits vanity. Human relationships are also important because without love and support from family and friends, you will not feel happy and will not achieve success in life.</p>
+      <p>Man by nature makes mistakes, so be tolerant and seek excuses for those around you, and if someone comes to you with an apology, do not stop him, and do not carry in your heart any envy of anyone.</p>
+      <p>The pursuit of success will make you succeed in the end, no matter how long the period is, but keep trying. Failure is a great teacher in life. It teaches us humility and how to correct our course of life. A great example is Thomas Edison. He failed many times, but he did not give up until he succeeded.</p>
+      <p>The golden rule for everybody is to be honest, trustful, useful and generous so that they leave life with a trace that those around them will not forget about.</p>
+    </div>
+  </div>
+
+  <div class="footnote">
+    <span class="dot"></span>
+    <span>النموذج يحتوي قاموساً تجريبياً بكلمات هذه الوحدة فقط. في التطبيق الكامل يُبنى القاموس تلقائياً من نصوص الوحدات الاثنتي عشرة، ويُخزَّن في Firebase ويتحمّل دون إنترنت.</span>
+  </div>
+</div>
+
+<!-- popover -->
+<div class="pop" id="pop" role="dialog" aria-live="polite">
+  <div class="head">
+    <div>
+      <div class="word" id="pWord">—</div>
+      <div class="ipa" id="pIpa"></div>
+      <div class="pos" id="pPos"></div>
+    </div>
+    <button class="icon-btn" id="pSpeak" title="اسمع النطق">🔊</button>
+    <button class="icon-btn close" id="pClose" title="إغلاق">✕</button>
+  </div>
+  <div class="ar" id="pAr">—</div>
+  <div class="row" id="pSynRow"><b>Synonym:</b> <span id="pSyn"></span></div>
+  <div class="ex" id="pEx"></div>
+  <div class="actions">
+    <button class="btn primary" id="pSave">أضف إلى مفرداتي</button>
+  </div>
+</div>
+
+<!-- saved drawer -->
+<div class="drawer" id="drawer">
+  <div class="scrim" id="closeDrawer"></div>
+  <div class="panel">
+    <header>
+      <h3>مفرداتي</h3>
+      <span class="spacer" style="flex:1"></span>
+      <button class="icon-btn" id="drawerClose">✕</button>
+    </header>
+    <div class="list" id="savedList"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   القاموس التجريبي
+   في التطبيق الحقيقي: lex/{lemma} في Firestore + نسخة JSON للعمل دون إنترنت
+   ============================================================ */
+const LEX = {
+  education:{ar:"تعليم",ipa:"/ˌedʒ.uˈkeɪ.ʃən/",pos:"noun",syn:["schooling","learning"],ex:"Education changes lives."},
+  limited:{ar:"محدود",ipa:"/ˈlɪm.ɪ.tɪd/",pos:"adjective",syn:["restricted","confined"],ex:"Education is not limited to schools."},
+  truth:{ar:"حقيقة",ipa:"/truːθ/",pos:"noun",syn:["fact","reality"],ex:"The truth is that we learn from life."},
+  lesson:{ar:"درس / عِبرة",ipa:"/ˈles.ən/",pos:"noun",syn:["class","moral"],ex:"Life lessons are sometimes painful."},
+  learn:{ar:"يتعلّم",ipa:"/lɜːn/",pos:"verb",syn:["study","acquire"],ex:"We learn from our experiences."},
+  important:{ar:"مهم",ipa:"/ɪmˈpɔː.tənt/",pos:"adjective",syn:["significant","essential"],ex:"Health is more important than money."},
+  painful:{ar:"مؤلم",ipa:"/ˈpeɪn.fəl/",pos:"adjective",syn:["hurtful","sore"],ex:"Some lessons are painful."},
+  acquire:{ar:"يكتسب",ipa:"/əˈkwaɪə/",pos:"verb",syn:["gain","obtain"],ex:"Skills are acquired through practice."},
+  avoid:{ar:"يتجنّب",ipa:"/əˈvɔɪd/",pos:"verb",syn:["escape","prevent"],ex:"We avoid mistakes by learning."},
+  benefit:{ar:"يستفيد / فائدة",ipa:"/ˈben.ɪ.fɪt/",pos:"verb / noun",syn:["gain","advantage"],ex:"We benefit from others' experience."},
+  experience:{ar:"خبرة / تجربة",ipa:"/ɪkˈspɪə.ri.əns/",pos:"noun",syn:["practice","knowledge"],ex:"Experience is the best teacher."},
+  attention:{ar:"انتباه",ipa:"/əˈten.ʃən/",pos:"noun",syn:["focus","notice"],ex:"Pay attention to the details."},
+  trivial:{ar:"تافه / غير مهم",ipa:"/ˈtrɪv.i.əl/",pos:"adjective",syn:["minor","unimportant"],ex:"Don't waste time on trivial things."},
+  waste:{ar:"يهدر / يضيّع",ipa:"/weɪst/",pos:"verb",syn:["squander","misuse"],ex:"Don't waste your time."},
+  effort:{ar:"جهد",ipa:"/ˈef.ət/",pos:"noun",syn:["attempt","work"],ex:"Success needs effort."},
+  unpredictable:{ar:"لا يمكن التنبؤ به",ipa:"/ˌʌn.prɪˈdɪk.tə.bəl/",pos:"adjective",syn:["uncertain","changeable"],ex:"Life is unpredictable."},
+  expectation:{ar:"توقّع",ipa:"/ˌek.spekˈteɪ.ʃən/",pos:"noun",syn:["assumption","hope"],ex:"Don't live on expectations only."},
+  optimism:{ar:"تفاؤل",ipa:"/ˈɒp.tɪ.mɪ.zəm/",pos:"noun",syn:["hopefulness","positivity"],ex:"Meet life with optimism."},
+  positive:{ar:"إيجابي",ipa:"/ˈpɒz.ə.tɪv/",pos:"adjective",syn:["constructive","upbeat"],ex:"Positive thinking helps you grow."},
+  thinking:{ar:"تفكير",ipa:"/ˈθɪŋ.kɪŋ/",pos:"noun",syn:["reasoning","thought"],ex:"Positive thinking is powerful."},
+  boring:{ar:"مُمِل",ipa:"/ˈbɔː.rɪŋ/",pos:"adjective",syn:["dull","tedious"],ex:"The lecture was boring."},
+  monotonous:{ar:"رتيب / ممل",ipa:"/məˈnɒt.ən.əs/",pos:"adjective",syn:["repetitive","dull"],ex:"A monotonous voice puts people to sleep."},
+  confident:{ar:"واثق",ipa:"/ˈkɒn.fɪ.dənt/",pos:"adjective",syn:["assured","self-reliant"],ex:"Be confident in yourself."},
+  accomplishment:{ar:"إنجاز",ipa:"/əˈkʌm.plɪʃ.mənt/",pos:"noun",syn:["achievement","feat"],ex:"She is proud of her accomplishments."},
+  inherit:{ar:"يورث / يكتسب",ipa:"/ɪnˈher.ɪt/",pos:"verb",syn:["receive","pass on"],ex:"This habit inherits vanity."},
+  vanity:{ar:"غرور / زهو",ipa:"/ˈvæn.ə.ti/",pos:"noun",syn:["arrogance","conceit"],ex:"Vanity blinds people."},
+  relationship:{ar:"علاقة",ipa:"/rɪˈleɪ.ʃən.ʃɪp/",pos:"noun",syn:["connection","bond"],ex:"Human relationships matter."},
+  support:{ar:"دعم / يدعم",ipa:"/səˈpɔːt/",pos:"noun / verb",syn:["help","backing"],ex:"Family support is essential."},
+  achieve:{ar:"يحقّق",ipa:"/əˈtʃiːv/",pos:"verb",syn:["attain","accomplish"],ex:"You will achieve success."},
+  success:{ar:"نجاح",ipa:"/səkˈses/",pos:"noun",syn:["achievement","victory"],ex:"Hard work leads to success."},
+  mistake:{ar:"خطأ",ipa:"/mɪˈsteɪk/",pos:"noun",syn:["error","fault"],ex:"Everyone makes mistakes."},
+  tolerant:{ar:"متسامح",ipa:"/ˈtɒl.ər.ənt/",pos:"adjective",syn:["forgiving","accepting"],ex:"Be tolerant with others."},
+  seek:{ar:"يبحث عن",ipa:"/siːk/",pos:"verb",syn:["look for","search"],ex:"Seek excuses for people."},
+  excuse:{ar:"عُذر",ipa:"/ɪkˈskjuːs/",pos:"noun",syn:["reason","justification"],ex:"He had a good excuse."},
+  apology:{ar:"اعتذار",ipa:"/əˈpɒl.ə.dʒi/",pos:"noun",syn:["regret","excuse"],ex:"She offered a sincere apology."},
+  envy:{ar:"حسد",ipa:"/ˈen.vi/",pos:"noun",syn:["jealousy","resentment"],ex:"Do not carry envy in your heart."},
+  alternative:{ar:"بديل",ipa:"/ɔːlˈtɜː.nə.tɪv/",pos:"noun",syn:["option","substitute"],ex:"There is no alternative to exercise."},
+  exercise:{ar:"تمرين / يتمرّن",ipa:"/ˈek.sə.saɪz/",pos:"noun / verb",syn:["workout","training"],ex:"Exercise keeps you healthy."},
+  fresh:{ar:"طازج / منعش",ipa:"/freʃ/",pos:"adjective",syn:["new","clean"],ex:"Fresh air is good for you."},
+  sunshine:{ar:"أشعة الشمس",ipa:"/ˈsʌn.ʃaɪn/",pos:"noun",syn:["sunlight","daylight"],ex:"Sunshine gives us vitamin D."},
+  priority:{ar:"أولوية",ipa:"/praɪˈɒr.ə.ti/",pos:"noun",syn:["precedence","main concern"],ex:"Make health a priority."},
+  entire:{ar:"كامل / بأكمله",ipa:"/ɪnˈtaɪə/",pos:"adjective",syn:["whole","complete"],ex:"Take care of your health for your entire life."},
+  pursuit:{ar:"سعي",ipa:"/pəˈsjuːt/",pos:"noun",syn:["quest","chase"],ex:"The pursuit of success never ends."},
+  succeed:{ar:"ينجح",ipa:"/səkˈsiːd/",pos:"verb",syn:["prosper","triumph"],ex:"Keep trying and you will succeed."},
+  failure:{ar:"فشل",ipa:"/ˈfeɪl.jə/",pos:"noun",syn:["defeat","setback"],ex:"Failure is a great teacher."},
+  humility:{ar:"تواضع",ipa:"/hjuːˈmɪl.ə.ti/",pos:"noun",syn:["modesty","humbleness"],ex:"Failure teaches us humility."},
+  correct:{ar:"يصحّح / صحيح",ipa:"/kəˈrekt/",pos:"verb / adjective",syn:["fix","right"],ex:"Correct your course of life."},
+  course:{ar:"مسار",ipa:"/kɔːs/",pos:"noun",syn:["path","route"],ex:"Follow the right course."},
+  example:{ar:"مثال",ipa:"/ɪɡˈzɑːm.pəl/",pos:"noun",syn:["instance","model"],ex:"Edison is a great example."},
+  "give up":{ar:"يستسلم",ipa:"/ɡɪv ʌp/",pos:"phrasal verb",syn:["quit","surrender"],ex:"He did not give up until he succeeded."},
+  result:{ar:"نتيجة",ipa:"/rɪˈzʌlt/",pos:"noun",syn:["outcome","consequence"],ex:"I get results in everything I try."},
+  golden:{ar:"ذهبي",ipa:"/ˈɡəʊl.dən/",pos:"adjective",syn:["precious","excellent"],ex:"Honesty is the golden rule."},
+  honest:{ar:"صادق",ipa:"/ˈɒn.ɪst/",pos:"adjective",syn:["truthful","sincere"],ex:"Be honest with everyone."},
+  trustful:{ar:"جدير بالثقة / واثق",ipa:"/ˈtrʌst.fəl/",pos:"adjective",syn:["reliable","trusting"],ex:"A trustful person is valued."},
+  useful:{ar:"مفيد",ipa:"/ˈjuːs.fəl/",pos:"adjective",syn:["helpful","beneficial"],ex:"Be useful to your community."},
+  generous:{ar:"كريم",ipa:"/ˈdʒen.ər.əs/",pos:"adjective",syn:["giving","charitable"],ex:"He is generous with his time."},
+  trace:{ar:"أثر",ipa:"/treɪs/",pos:"noun",syn:["mark","sign"],ex:"Leave a trace that people remember."},
+  forget:{ar:"ينسى",ipa:"/fəˈɡet/",pos:"verb",syn:["overlook","fail to remember"],ex:"People will not forget your kindness."}
+};
+
+/* تصريفات شائعة → الجذر */
+const FORMS = {
+  lessons:"lesson", learnt:"learn", learned:"learn", acquiring:"acquire", acquired:"acquire",
+  avoided:"avoid", avoiding:"avoid", benefits:"benefit", benefited:"benefit",
+  experiences:"experience", expectations:"expectation", accomplishments:"accomplishment",
+  mistakes:"mistake", excuses:"excuse", alternatives:"alternative", exercises:"exercise",
+  relationships:"relationship", succeeds:"succeed", succeeded:"succeed", failing:"fail",
+  failed:"fail", failures:"failure", thinking:"thinking", acquired2:"acquire",
+  priorities:"priority", pursuing:"pursue", generosity:"generous", honesty:"honest",
+  achievements:"achieve", achieving:"achieve", achieved:"achieve"
+};
+
+/* سوابق/لواحق بسيطة لتقليل الحاجة لجدول كبير */
+function resolve(surface){
+  const s = surface.toLowerCase().replace(/[’]/g,"'");
+  if (LEX[s]) return s;
+  if (FORMS[s] && LEX[FORMS[s]]) return FORMS[s];
+  const tries = [];
+  if (s.endsWith("ies")) tries.push(s.slice(0,-3)+"y");
+  if (s.endsWith("ied")) tries.push(s.slice(0,-3)+"y");
+  if (s.endsWith("es"))  tries.push(s.slice(0,-2));
+  if (s.endsWith("s"))   tries.push(s.slice(0,-1));
+  if (s.endsWith("ing")) {tries.push(s.slice(0,-3)); tries.push(s.slice(0,-3)+"e");}
+  if (s.endsWith("ed"))  {tries.push(s.slice(0,-2)); tries.push(s.slice(0,-1));}
+  if (s.endsWith("ly"))  tries.push(s.slice(0,-2));
+  if (s.endsWith("er"))  tries.push(s.slice(0,-2));
+  if (s.endsWith("est")) tries.push(s.slice(0,-3));
+  for (const t of tries) if (LEX[t]) return t;
+  // حذف حرف مضعّف: stopping → stop
+  const dbl = s.match(/([bcdfgklmnprstvz])\1(ing|ed|er|est)$/);
+  if (dbl) { const t=s.slice(0,-(dbl[2].length+1)); if (LEX[t]) return t; }
+  return null;
+}
+
+/* ============================ الرسم ============================ */
+const passageEl = document.getElementById("passage");
+const WORD_RE = /[A-Za-z][A-Za-z'’-]*/g;
+
+function escapeHtml(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function renderPassage(){
+  document.querySelectorAll(".passage p").forEach(p=>{
+    if (p.classList.contains("title")) return;
+    const text = p.textContent;
+    const matches = [];
+    let m; WORD_RE.lastIndex = 0;
+    while ((m = WORD_RE.exec(text))) matches.push({t:m[0], start:m.index, end:WORD_RE.lastIndex});
+
+    let html = "", cursor = 0, i = 0;
+    const MAXN = 3;
+    while (i < matches.length){
+      let key = null, len = 1;
+      for (let n = MAXN; n >= 2; n--){
+        if (i + n > matches.length) continue;
+        const phrase = matches.slice(i, i+n).map(x=>x.t.toLowerCase()).join(" ");
+        if (LEX[phrase]) { key = phrase; len = n; break; }
+      }
+      if (!key){
+        key = resolve(matches[i].t);
+      }
+      const first = matches[i], last = matches[i+len-1];
+      html += escapeHtml(text.slice(cursor, first.start));
+      if (key){
+        const raw = text.slice(first.start, last.end);
+        html += '<span class="w" data-k="'+key+'" data-surface="'+escapeHtml(raw)+'">'+escapeHtml(raw)+"</span>";
+      } else {
+        html += '<span class="w noentry" data-k="" data-surface="'+escapeHtml(first.t)+'">'+escapeHtml(first.t)+"</span>";
+      }
+      cursor = last.end;
+      i += len;
+    }
+    html += escapeHtml(text.slice(cursor));
+    p.innerHTML = html;
+  });
+}
+
+/* ============================ المفردات ============================ */
+const STORE_KEY = "emar_saved_words_v1";
+let saved = new Set(JSON.parse(localStorage.getItem(STORE_KEY) || "[]"));
+
+function persist(){
+  localStorage.setItem(STORE_KEY, JSON.stringify([...saved]));
+  document.getElementById("savedCount").textContent = saved.size;
+  document.querySelectorAll(".w.saved").forEach(el=>{
+    if (!saved.has(el.dataset.k)) el.classList.remove("saved");
+  });
+  saved.forEach(k=>document.querySelectorAll('.w[data-k="'+CSS.escape(k)+'"]').forEach(el=>el.classList.add("saved")));
+  renderSavedList();
+}
+
+/* ============================ النطق ============================ */
+let voices = [];
+function loadVoices(){ voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; }
+if (window.speechSynthesis){
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+function speak(text, lang){
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang || "en-GB";
+  u.rate = 0.82; u.pitch = 1;
+  const v = voices.find(v=>v.lang === "en-GB") || voices.find(v=>v.lang === "en-US") || voices.find(v=>v.lang.startsWith("en"));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+/* ============================ النافذة المنبثقة ============================ */
+const pop = document.getElementById("pop");
+let currentKey = null, currentEl = null;
+
+function openPop(el){
+  const key = el.dataset.k;
+  const surface = el.dataset.surface || el.textContent;
+  currentEl = el;
+
+  document.querySelectorAll(".w.active").forEach(x=>x.classList.remove("active"));
+  el.classList.add("active");
+
+  document.getElementById("pWord").textContent = surface;
+  const entry = key ? LEX[key] : null;
+
+  if (!entry){
+    document.getElementById("pIpa").textContent = "";
+    document.getElementById("pPos").textContent = "";
+    document.getElementById("pAr").textContent = "هذه الكلمة غير موجودة في القاموس التجريبي — في التطبيق تظهر ترجمتها من القاموس الكامل.";
+    document.getElementById("pSynRow").style.display = "none";
+    document.getElementById("pEx").style.display = "none";
+    document.getElementById("pSave").style.display = "none";
+    document.getElementById("pSpeak").onclick = ()=>speak(surface);
+    positionPop(el);
+    return;
+  }
+
+  currentKey = key;
+  document.getElementById("pAr").textContent = entry.ar;
+  document.getElementById("pIpa").textContent = entry.ipa;
+  document.getElementById("pPos").textContent = entry.pos || "";
+
+  const synRow = document.getElementById("pSynRow");
+  synRow.style.display = "flex";
+  document.getElementById("pSyn").innerHTML = (entry.syn||[]).map(s=>'<span class="syn">'+s+"</span>").join(" ");
+
+  const ex = document.getElementById("pEx");
+  ex.style.display = entry.ex ? "block" : "none";
+  ex.textContent = entry.ex ? entry.ex : "";
+
+  const saveBtn = document.getElementById("pSave");
+  saveBtn.style.display = "block";
+  saveBtn.textContent = saved.has(key) ? "إزالة من مفرداتي" : "أضف إلى مفرداتي";
+  saveBtn.classList.toggle("ghost", saved.has(key));
+  saveBtn.classList.toggle("primary", !saved.has(key));
+
+  document.getElementById("pSpeak").onclick = ()=>speak(key, "en-GB");
+  positionPop(el);
+}
+
+function positionPop(el){
+  const r = el.getBoundingClientRect();
+  const isMobile = window.matchMedia("(max-width:640px)").matches;
+  pop.classList.add("show");
+  if (isMobile){ pop.style.left = ""; pop.style.top = ""; return; }
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = r.left + r.width/2 - pw/2;
+  left = Math.max(10, Math.min(left, window.innerWidth - pw - 10));
+  let top = r.bottom + 10;
+  if (top + ph > window.innerHeight - 10) top = Math.max(10, r.top - ph - 10);
+  pop.style.left = left + "px";
+  pop.style.top = top + "px";
+}
+
+function closePop(){
+  pop.classList.remove("show");
+  document.querySelectorAll(".w.active").forEach(x=>x.classList.remove("active"));
+  currentKey = null; currentEl = null;
+}
+
+passageEl.addEventListener("click", (e)=>{
+  const el = e.target.closest(".w");
+  if (!el) return;
+  e.stopPropagation();
+  if (currentEl === el){ closePop(); return; }
+  openPop(el);
+});
+
+document.addEventListener("click", (e)=>{
+  if (!pop.contains(e.target)) closePop();
+});
+document.getElementById("pClose").onclick = closePop;
+window.addEventListener("scroll", closePop, {passive:true});
+window.addEventListener("resize", ()=>{ if(currentEl) positionPop(currentEl); });
+
+document.getElementById("pSave").onclick = ()=>{
+  if (!currentKey) return;
+  if (saved.has(currentKey)) saved.delete(currentKey);
+  else { saved.add(currentKey); speak(currentKey,"en-GB"); }
+  persist();
+  openPop(currentEl);
+};
+
+/* ============================ مفرداتي ============================ */
+const drawer = document.getElementById("drawer");
+function renderSavedList(){
+  const list = document.getElementById("savedList");
+  if (!saved.size){ list.innerHTML = '<div class="empty">لا توجد كلمات محفوظة بعد.<br>اضغط أي كلمة ثم «أضف إلى مفرداتي».</div>'; return; }
+  list.innerHTML = [...saved].map(k=>{
+    const e = LEX[k] || {};
+    return '<div class="word-row"><div><div class="t">'+escapeHtml(k)+'</div><div class="a">'+escapeHtml(e.ar||"")+'</div></div>'+
+      '<button class="rm" data-rm="'+escapeHtml(k)+'" title="حذف">✕</button></div>';
+  }).join("");
+  list.querySelectorAll("[data-rm]").forEach(b=>{
+    b.onclick = ()=>{ saved.delete(b.dataset.rm); persist(); };
+  });
+}
+document.getElementById("openSaved").onclick = ()=>{ drawer.classList.add("open"); renderSavedList(); };
+document.getElementById("closeDrawer").onclick = ()=>drawer.classList.remove("open");
+document.getElementById("drawerClose").onclick = ()=>drawer.classList.remove("open");
+
+/* تشغيل */
+renderPassage();
+persist();
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Emar Quest">
+<meta name="description" content="Emar Quest — تطبيق تفاعلي للصف الثالث الثانوي الأدبي لتعلّم اللغة الإنكليزية باللعب.">
+<title>Emar Quest — تعلّم الإنجليزية باللعب</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- تحميل -->
+<div class="center-screen" id="loading">
+  <div style="width:100%;max-width:360px;text-align:center">
+    <div class="spin"></div>
+    <div class="loading-txt">جارٍ تجهيز رحلتك…</div>
+  </div>
+</div>
+
+<!-- الدخول -->
+<div class="center-screen hide" id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">E</div>
+    <h1>Emar Quest</h1>
+    <p>الصف الثالث الثانوي الأدبي · اللغة الإنكليزية<br>أدخل اسمك وكود الصف لتبدأ رحلتك.</p>
+    <div class="field"><label>اسمك الكامل</label><input class="input" id="inName" placeholder="مثال: أحمد الخليل"></div>
+    <div class="field"><label>كود الصف</label><input class="input" id="inCode" placeholder="EMAR-2026" style="direction:ltr;text-align:center;font-weight:800" autocomplete="off"></div>
+    <button class="btn primary block" id="loginBtn">ابدأ الرحلة 🚀</button>
+    <div class="err" id="loginErr"></div>
+    <div class="hint" id="loginHint">اسأل معلمك عن كود الصف. (الكود الافتراضي عند أول تشغيل: EMAR-2026)</div>
+  </div>
+</div>
+
+<!-- التطبيق -->
+<div id="shell">
+  <div class="top">
+    <div class="logo">E</div>
+    <div style="flex:1">
+      <div class="hello" id="hello">مرحباً بك 👋</div>
+      <h1 id="topTitle">رحلتك في الإنجليزية</h1>
+    </div>
+    <button class="btn ghost sm" data-act="profile" title="ملفي">👤</button>
+  </div>
+  <div id="screen"></div>
+  <nav id="tabbar">
+    <button class="tab active" data-tab="home"><span class="ico">🏠</span>الرئيسية</button>
+    <button class="tab" data-tab="games"><span class="ico">🎮</span>الألعاب</button>
+    <button class="tab" data-tab="leaders"><span class="ico">🏆</span>المتصدرون</button>
+    <button class="tab" data-tab="profile"><span class="ico">📁</span>ملفي</button>
+  </nav>
+</div>
+
+<!-- اختبار / لعبة -->
+<div id="quiz">
+  <div class="qhead">
+    <button class="back2" data-act="quizClose">✕</button>
+    <div style="flex:1"><b id="qTitle">اختبار</b><div class="qcount" id="qCount"></div></div>
+    <div class="qtimer" id="qTimer"></div>
+  </div>
+  <div class="qbody" id="qBody"></div>
+  <div class="qfoot" id="qFoot"></div>
+</div>
+
+<div class="pop" id="wordPop">
+  <div class="wtop">
+    <div style="flex:1">
+      <div class="wname" id="pwName"></div>
+      <div class="ipa" id="pwIpa"></div>
+    </div>
+    <button class="btn ghost sm" id="pwSpeak">🔊</button>
+    <button class="btn ghost sm" id="pwClose">✕</button>
+  </div>
+  <div class="ar" id="pwAr"></div>
+  <div class="syn" id="pwSyn"></div>
+  <div class="ex" id="pwEx"></div>
+  <div class="acts"><button class="btn primary sm" id="pwSave">أضف لمفرداتي</button></div>
+</div>
+
+<div id="toast"></div>
+<script type="module" src="js/app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
