@@ -395,6 +395,8 @@ function openWord(el,cb){
   pop.style.left = left + "px";
   pop.style.right = "auto";
   $("#pwSpeak").onclick=()=>speak(el.dataset.w);
+  const saveBtn=$("#pwSave");
+  if(saveBtn){ saveBtn.onclick=()=>{ if(!me.glossary) me.glossary=[]; const w=el.dataset.w; if(!me.glossary.includes(w)) me.glossary.push(w); saveLocal(); syncStudent(); toast("تم حفظ الكلمة ⭐"); }; }
 }
 function closeWord(){ $("#wordPop").classList.remove("show"); $$(".w.active").forEach(x=>x.classList.remove("active")); wordEl=null; }
 $("#pwClose").onclick=()=>{ closeWord(); };
@@ -615,6 +617,10 @@ function screenProfile(){
         <button class="tool-btn" data-act="openStudyPlan"><span class="ico">🗺️</span><div class="t">خطة الدراسة</div><div class="s">مهام مقترحة</div></button>
         <button class="tool-btn" data-act="openCertificate"><span class="ico">📜</span><div class="t">شهادة</div><div class="s">ملخص إنجازك</div></button>
         <button class="tool-btn" data-act="shareProgress"><span class="ico">📤</span><div class="t">مشاركة</div><div class="s">انسخ تقدمك</div></button>
+        <button class="tool-btn" data-act="mcqOnly"><span class="ico">🔘</span><div class="t">MCQ فقط</div><div class="s">تدريب اختيار من متعدد</div></button>
+        <button class="tool-btn" data-act="tfOnly"><span class="ico">✔️</span><div class="t">صح/خطأ فقط</div><div class="s">تدريب سريع</div></button>
+        <button class="tool-btn" data-act="clearMistakes"><span class="ico">🧹</span><div class="t">مسح الأخطاء</div><div class="s">إفراغ قائمة المراجعة</div></button>
+        <button class="tool-btn" data-act="toggleSound"><span class="ico">🔈</span><div class="t">الصوت</div><div class="s">${pref.sound===false?"مغلق":"مفعّل"}</div></button>
       </div>
     </div>
 
@@ -715,6 +721,8 @@ function answer(val){
     if(norm(b.dataset.o)===norm(q.answer)) b.classList.add("correct");
     else if(norm(b.dataset.o)===norm(val)) b.classList.add("wrong");
   });
+  const expl = q.explanation ? `<div class="hint" style="margin-top:8px;line-height:1.8"><b>شرح:</b> ${esc(q.explanation)}</div>` : "";
+  if(expl){ const box=$("#qBody .card"); if(box) box.insertAdjacentHTML("beforeend", expl); }
   $("#qFoot").innerHTML=`<button class="btn primary" data-act="nextQ">${quiz.idx+1>=quiz.items.length?"عرض النتيجة":"السؤال التالي ←"}</button>`;
 }
 function isRight(q,val){
@@ -943,6 +951,10 @@ document.addEventListener("click",e=>{
     scrCheck:()=>{ if(scramble){ scramble.done=true; const ok=scramble.picked.map(x=>x.w).join(" ")===scramble.target.join(" "); if(ok){ if(me){ me.xp=(me.xp||0)+5; addDailyXP(5); saveLocal(); syncStudent(); } toast("✅ ممتاز! +5 XP"); } render(); } },
     scrNext:()=>{ startScrambleRound(); render(); },
     speakWord:()=>speak(t.dataset.word),
+    mcqOnly:()=>{ const pool=questionsAll.filter(q=>q.type==="mcq"); if(pool.length<3) return toast("لا توجد أسئلة كافية"); startQuiz(null,{count:10,mode:"mcq",pool:shuffle(pool).slice(0,10)}); },
+    tfOnly:()=>{ const pool=questionsAll.filter(q=>q.type==="true_false"); if(pool.length<3) return toast("لا توجد أسئلة كافية"); startQuiz(null,{count:10,mode:"tf",pool:shuffle(pool).slice(0,10)}); },
+    clearMistakes:()=>{ if(!confirm("مسح قائمة الأخطاء؟")) return; me.wrongs=[]; saveLocal(); syncStudent(); render(); toast("تم المسح"); },
+    toggleSound:()=>{ setPref({sound: pref.sound===false ? true : false}); render(); toast(pref.sound===false?"تم إيقاف الصوت":"تم تفعيل الصوت"); },
     logout:async()=>{
       try{ await signOut(auth); }catch(e){}
       localStorage.removeItem("emar_me_v1"); location.reload();
@@ -1055,6 +1067,7 @@ function ttsVoice(){
       || voices[0] || null;
 }
 function speak(word){
+  if(pref.sound===false) return;
   if(!window.speechSynthesis||!word) return;
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(String(word));
@@ -1065,6 +1078,7 @@ function speak(word){
 }
 function speakStop(){ try{ speechSynthesis?.cancel(); }catch(e){} }
 function speakText(text){
+  if(pref.sound===false) return;
   if(!window.speechSynthesis||!text) return;
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(String(text));
