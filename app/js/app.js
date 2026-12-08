@@ -214,6 +214,15 @@ function screenHome(){
       <div class="hstat"><b>${completedCount()}/12</b><span>وحدة مكتملة</span></div>
       <div class="hstat"><b>🔥 ${me.streak||1}</b><span>أيام متتالية</span></div>
     </div>
+    <div class="card" style="margin:0 16px 12px">
+      <div style="font-weight:900;margin-bottom:8px">🚀 متابعة سريعة</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary sm" data-act="resumeStudy">تابع دراستك</button>
+        <button class="btn ghost sm" data-act="dailyPractice">اختبار سريع</button>
+        <button class="btn ghost sm" data-act="vocabQuiz">مفردات</button>
+        <button class="btn ghost sm" data-act="wordOfDay">كلمة اليوم</button>
+      </div>
+    </div>
     <div class="sec-title"><b>خريطة الوحدات</b><span></span><small class="muted">12 محطة</small></div>
     <div class="unit-list">
       ${UNITS.map(u=>{
@@ -926,6 +935,8 @@ document.addEventListener("click",e=>{
     openCertificate:()=>go("certificate"),
     openGlossary:()=>go("glossary"),
     shareProgress:()=>shareProgress(),
+    resumeStudy:()=>{ const u=UNITS.find(x=>pct(x.n)<100)||UNITS[0]; go("unit",u.n); },
+    wordOfDay:()=>{ const v=vocabAll[Math.floor(Math.random()*vocabAll.length)]; if(!v) return toast("لا توجد مفردات"); alert(`${v.word}\n\nالعربية: ${v.ar||"-"}\nEnglish: ${v.en|| (v.syn||[]).join(", ")||"-"}`); speak(v.word); },
     scrPick:()=>{ if(!scramble) return; const item=scramble.pool.find(x=>x.id===t.dataset.id); if(item && !scramble.picked.some(p=>p.id===item.id)){ scramble.picked.push(item); render(); } },
     scrUndo:()=>{ if(scramble){ scramble.picked.pop(); scramble.done=false; render(); } },
     scrReset:()=>{ if(scramble){ scramble.picked=[]; scramble.done=false; render(); } },
