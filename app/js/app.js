@@ -621,6 +621,9 @@ function screenProfile(){
         <button class="tool-btn" data-act="tfOnly"><span class="ico">✔️</span><div class="t">صح/خطأ فقط</div><div class="s">تدريب سريع</div></button>
         <button class="tool-btn" data-act="clearMistakes"><span class="ico">🧹</span><div class="t">مسح الأخطاء</div><div class="s">إفراغ قائمة المراجعة</div></button>
         <button class="tool-btn" data-act="toggleSound"><span class="ico">🔈</span><div class="t">الصوت</div><div class="s">${pref.sound===false?"مغلق":"مفعّل"}</div></button>
+        <button class="tool-btn" data-act="examMode"><span class="ico">🧪</span><div class="t">وضع امتحان</div><div class="s">20 سؤال مختلط</div></button>
+        <button class="tool-btn" data-act="listenChoose"><span class="ico">🎧</span><div class="t">استمع واختر</div><div class="s">تدريب استماع ومفردات</div></button>
+        <button class="tool-btn" data-act="bookmarkQuiz"><span class="ico">⭐</span><div class="t">اختبار كلماتي</div><div class="s">مراجعة الكلمات المحفوظة</div></button>
       </div>
     </div>
 
@@ -654,6 +657,9 @@ function startQuiz(unit,opts={}){
   };
   $("#quiz").classList.add("on");
   const title = opts.mode==="speed" ? "⚡ التحدي السريع"
+    : opts.mode==="exam" ? "🧪 وضع الامتحان"
+    : opts.mode==="listenChoose" ? "🎧 استمع واختر"
+    : opts.mode==="bookmarkQuiz" ? "⭐ اختبار كلماتي"
     : opts.skill==="reading" ? "📝 اختبار النص"
     : opts.skill==="grammar" ? "تدريب القواعد"
     : "🏆 تحدي الوحدة";
@@ -706,6 +712,7 @@ function renderQ(){
   $("#qFoot").innerHTML=isChoice
     ? `<button class="btn ghost" data-act="quizClose">إلغاء</button>`
     : `<button class="btn ghost" data-act="quizClose">إلغاء</button><button class="btn primary" data-act="checkAnswer">تحقق ←</button>`;
+  if(q.listenWord){ setTimeout(()=>speak(q.listenWord),250); }
 }
 function answer(val){
   if(quiz.answered) return;
@@ -781,6 +788,26 @@ function startVocabQuiz(){
   });
   if(pool.length<3){ toast("لا توجد مفردات كافية"); return; }
   startQuiz(null,{count:pool.length,mode:"vocabQuiz",pool});
+}
+function startListenChoose(){
+  const pool=shuffle(vocabAll.filter(v=>v.ar&&v.word&&/^[A-Za-z]/.test(v.word))).slice(0,10).map(v=>{
+    const wrong=shuffle(vocabAll.filter(x=>x.word&&x.word!==v.word)).slice(0,3).map(x=>x.word);
+    const opts=shuffle([v.word,...wrong]);
+    return {id:"lc_"+v.word,unit:v.unit||1,skill:"listening",type:"mcq",difficulty:"easy",text:`Listen and choose the word that means: ${v.ar}`,textAr:`استمع واختر الكلمة التي تعني: ${v.ar}`,options:opts,answer:v.word,points:1,listenWord:v.word};
+  });
+  if(pool.length<3){ toast("لا توجد مفردات كافية"); return; }
+  startQuiz(null,{count:pool.length,mode:"listenChoose",pool});
+  setTimeout(()=>{ const q=quiz?.items?.[0]; if(q?.listenWord) speak(q.listenWord); },500);
+}
+function startBookmarkQuiz(){
+  const words=(me?.glossary||[]).map(w=>vocabAll.find(v=>v.word===w)).filter(Boolean);
+  if(words.length<3){ toast("احفظ كلمات أولاً من نافذة الكلمة"); return; }
+  const pool=shuffle(words).slice(0,10).map(v=>{
+    const wrong=shuffle(vocabAll.filter(x=>x.ar&&x.ar!==v.ar)).slice(0,3).map(x=>x.ar);
+    const opts=shuffle([v.ar,...wrong]);
+    return {id:"bq_"+v.word,unit:v.unit||1,skill:"vocab",type:"mcq",difficulty:"easy",text:`Meaning of "${v.word}"?`,textAr:`ما معنى "${v.word}"؟`,options:opts,answer:v.ar,points:1};
+  });
+  startQuiz(null,{count:pool.length,mode:"bookmarkQuiz",pool});
 }
 function startScrambleRound(){
   const sentences=[
@@ -953,6 +980,9 @@ document.addEventListener("click",e=>{
     speakWord:()=>speak(t.dataset.word),
     mcqOnly:()=>{ const pool=questionsAll.filter(q=>q.type==="mcq"); if(pool.length<3) return toast("لا توجد أسئلة كافية"); startQuiz(null,{count:10,mode:"mcq",pool:shuffle(pool).slice(0,10)}); },
     tfOnly:()=>{ const pool=questionsAll.filter(q=>q.type==="true_false"); if(pool.length<3) return toast("لا توجد أسئلة كافية"); startQuiz(null,{count:10,mode:"tf",pool:shuffle(pool).slice(0,10)}); },
+    examMode:()=>startQuiz(null,{count:20,mode:"exam"}),
+    listenChoose:()=>startListenChoose(),
+    bookmarkQuiz:()=>startBookmarkQuiz(),
     clearMistakes:()=>{ if(!confirm("مسح قائمة الأخطاء؟")) return; me.wrongs=[]; saveLocal(); syncStudent(); render(); toast("تم المسح"); },
     toggleSound:()=>{ setPref({sound: pref.sound===false ? true : false}); render(); toast(pref.sound===false?"تم إيقاف الصوت":"تم تفعيل الصوت"); },
     logout:async()=>{
