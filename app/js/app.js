@@ -2,7 +2,7 @@ import {
   auth, db, doc, getDoc, getDocs, setDoc, updateDoc, collection, orderBy, limit,
   serverTimestamp, studentSignIn, signOut, getConfig
 } from "./firebase.js";
-import { UNITS, READINGS, READINGS_AR, VOCAB_SEED, QUESTIONS_SEED, GAMES, DEFAULT_CONFIG } from "./data.js";
+import { UNITS, READING_TEXTS, VOCAB_SEED, QUESTIONS_SEED, GAMES, DEFAULT_CONFIG } from "./data.js";
 
 /* ======================= أدوات ======================= */
 const $ = s => document.querySelector(s);
@@ -31,6 +31,7 @@ let config={...DEFAULT_CONFIG};
 let vocabAll=[], questionsAll=[], ads=[], me=null, offline=false;
 let cur={screen:"home",unit:1};
 let quiz=null, mem=null;
+let curText=null, rdShowAr=false;
 let authPromise=null, booted=false, loggingIn=false;
 
 /* ======================= بدء ======================= */
@@ -152,7 +153,7 @@ function renderScreen(){
     $("#screen").innerHTML='<div class="empty">جارٍ التحميل…</div>';
     out.then(html=>{ if(cur.screen==="leaders") $("#screen").innerHTML=html; });
   } else $("#screen").innerHTML=out||"";
-  if(cur.screen==="reading") bindReading();
+  // reading text binding happens when modal opens
   if(cur.screen==="memory") bindMemory();
   if(cur.screen==="spell") bindSpell();
 }
@@ -242,35 +243,81 @@ function screenUnit(){
 }
 
 /* ======================= قراءة ======================= */
-let showAr=false;
+function getReadingTexts(unit){
+  const u = String(unit);
+  const list = (READING_TEXTS && (READING_TEXTS[u] || READING_TEXTS[unit])) || [];
+  return Array.isArray(list) ? list : [];
+}
 function screenReading(){
   const u=UNITS.find(x=>x.n===cur.unit);
-  const text=READINGS[cur.unit]||"النص غير متوفر بعد.";
-  const ar=READINGS_AR[cur.unit]||READINGS_AR[String(cur.unit)]||"الترجمة العربية لهذا النص ستُضاف قريباً.";
+  const texts=getReadingTexts(cur.unit);
   return `
     <div class="page-head"><button class="back" data-act="openUnit" data-u="${cur.unit}">←</button><h2>${esc(u.title)}</h2></div>
-    <div class="banner">💡 اضغط على أي كلمة إنكليزية لتظهر نافذة: نطق الكلمة 🔊 + ترجمتها بالعربية + مرادف إنكليزي قصير.</div>
-    <div class="card" style="margin:0 16px 10px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button class="btn primary sm" data-act="readAll">🔊 استمع للنص كاملاً</button>
-        <button class="btn ghost sm" data-act="stopRead">⏹ إيقاف</button>
-        <button class="btn ${showAr?"primary":"ghost"} sm" data-act="toggleAr">${showAr?"إخفاء الترجمة":"🌐 ترجمة النص للعربية"}</button>
-        <span class="hint" style="margin:0">السرعة: ${esc(String(ttsRate()))}x</span>
-      </div>
+    <div class="banner">📖 اختر نصاً من نصوص الوحدة. عند فتح النص يمكنك الاستماع له كاملاً، وترجمته للعربية، والضغط على أي كلمة لمعناها ونطقها.</div>
+    <div style="padding:0 0 8px">
+      ${texts.length ? texts.map((t,i)=>{
+        const qCount = questionsAll.filter(q=>q.unit===cur.unit && q.skill==="reading" && (!q.textId || q.textId===t.id)).length;
+        return `
+        <div class="reading-item">
+          <div class="ri-book">${esc(t.book||"كتاب الطالب")}</div>
+          <div class="ri-title">${i+1}. ${esc(t.title||"نص القراءة")}</div>
+          ${t.titleAr?`<div class="ri-title-ar">${esc(t.titleAr)}</div>`:""}
+          <div class="hint" style="margin:0 0 10px">أسئلة الاختبار المتاحة: ${qCount} (يعرض للطالب ${+(config.readingQuestionsCount||10)} حسب إعداد المدير)</div>
+          <div class="ri-actions">
+            <button class="btn primary sm" data-act="openText" data-tid="${esc(t.id)}">📄 فتح النص</button>
+            <button class="btn amber sm" data-act="startTextQuiz" data-tid="${esc(t.id)}">📝 اختبار النص</button>
+          </div>
+        </div>`;}).join("") : `<div class="card muted">لا توجد نصوص مضافة لهذه الوحدة بعد.</div>`}
     </div>
-    <div class="reader">
-      <div class="reader-card" id="readerText"><div class="rd-title">${esc(u.title)}</div><p>${esc(text)}</p></div>
-      ${showAr?`<div class="card" id="readerAr" style="margin-top:10px;border:1px solid #cfe7df;background:#f6fcfa"><div style="font-weight:900;color:var(--teal);margin-bottom:8px">الترجمة العربية</div><div style="line-height:2;font-size:15px;white-space:pre-wrap">${esc(ar)}</div></div>`:""}
-    </div>
-    <div style="padding:0 16px 18px;display:grid;gap:10px">
-      <button class="btn amber block" data-act="startReadingQuiz" data-u="${cur.unit}">📝 اختبار النص (${+(config.readingQuestionsCount||10)} أسئلة)</button>
-      <button class="btn primary block" data-act="doneReading" data-u="${cur.unit}">✅ أكملت القراءة +10 XP</button>
+    <div class="card" style="margin:0 16px 18px">
+      <div style="font-weight:900;margin-bottom:6px">اختبارات القراءة للوحدة</div>
+      <div class="hint" style="margin:0 0 10px">يمكنك أيضاً حل اختبار عام لكل نصوص القراءة في هذه الوحدة.</div>
+      <button class="btn ghost sm" data-act="startReadingQuiz" data-u="${cur.unit}">📝 اختبار عام لقراءة الوحدة</button>
     </div>`;
 }
 
+function openReadingText(textId){
+  const texts=getReadingTexts(cur.unit);
+  curText = texts.find(t=>t.id===textId) || texts[0] || null;
+  rdShowAr=false;
+  if(!curText){ toast("النص غير متوفر"); return; }
+  renderReadingModal();
+  bindTap($("#readerText p"));
+  $("#readingModal").classList.add("on");
+}
+function closeReadingModal(){
+  speakStop();
+  $("#readingModal").classList.remove("on");
+}
+function renderReadingModal(){
+  if(!curText) return;
+  const u=UNITS.find(x=>x.n===cur.unit);
+  $("#rdMeta").textContent = `${curText.book||""} — ${u?u.title:""}`;
+  $("#rdTitle").textContent = curText.title || "نص القراءة";
+  const text = curText.text || "النص غير متوفر بعد.";
+  const ar = curText.textAr || "الترجمة العربية لهذا النص ستُضاف قريباً.";
+  $("#rdBody").innerHTML = `
+    <div class="banner" style="margin:0 0 10px">💡 اضغط على أي كلمة إنكليزية لتظهر نافذة: نطق الكلمة 🎤 + ترجمتها بالعربية + مرادف إنكليزي قصير.</div>
+    <div class="card" style="margin:0 0 10px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn primary sm" data-act="rdListen">🔊 استمع للنص كاملاً</button>
+        <button class="btn ghost sm" data-act="rdStop">⏹ إيقاف</button>
+        <button class="btn ${rdShowAr?"primary":"ghost"} sm" data-act="rdToggleAr">${rdShowAr?"إخفاء الترجمة":"🌐 ترجمة النص للعربية"}</button>
+        <span class="hint" style="margin:0">السرعة: ${esc(String(ttsRate()))}x</span>
+      </div>
+    </div>
+    <div class="reader-card" id="readerText"><div class="rd-title">${esc(curText.title||"")}</div><p>${esc(text)}</p></div>
+    ${rdShowAr?`<div class="card" id="readerAr" style="margin-top:10px;border:1px solid #cfe7df;background:#f6fcfa"><div style="font-weight:900;color:var(--teal);margin-bottom:8px">الترجمة العربية</div><div style="line-height:2;font-size:15px;white-space:pre-wrap">${esc(ar)}</div></div>`:""}`;
+  $("#rdFoot").innerHTML = `
+    <button class="btn amber" data-act="startTextQuiz" data-tid="${esc(curText.id)}">📝 اختبار هذا النص</button>
+    <button class="btn primary" data-act="doneReading" data-u="${cur.unit}">✅ أكملت القراءة +10 XP</button>
+    <button class="btn ghost" data-act="rdClose">إغلاق</button>`;
+}
+
+
 const WORD_RE=/[A-Za-z][A-Za-z'’-]*/g;
-function bindReading(){
-  const p=$("#readerText p");
+function bindTap(p){
+  p = p || $("#readerText p");
   if(!p) return;
   const text=p.textContent, words=[]; let m;
   WORD_RE.lastIndex=0;
@@ -312,40 +359,26 @@ function openWord(el,cb){
   let entry=vocabAll.find(v=>norm(v.word)===norm(el.dataset.w))
          || vocabAll.find(v=>norm(v.word)===key)
          || vocabAll.find(v=>norm(v.word).startsWith(key) || key.startsWith(norm(v.word)));
-  const pop=$("#wordPop");
   $("#pwName").textContent=el.dataset.w;
-  $("#pwIpa").textContent=entry?entry.ipa||"":"";
-  $("#pwAr").textContent=entry?entry.ar:"هذه الكلمة ستُضاف للقاموس قريباً.";
+  $("#pwAr").textContent=entry?entry.ar:"(لا توجد ترجمة محفوظة بعد)";
+  $("#pwIpa").textContent=entry&&entry.ipa?entry.ipa:"";
   const syns=shortSynonyms(entry);
   const enMeaning=entry?(entry.en||syns.join(" · ")||""):"";
   $("#pwSyn").innerHTML=enMeaning?`<b>English synonym:</b> ${esc(enMeaning)}`:(entry?"":"<span class='muted'>لا يوجد مرادف محفوظ بعد</span>");
-  $("#pwEx").textContent=entry&&entry.ex?entry.ex:"";
-  $("#pwSpeak").onclick=()=>speak(entry?entry.word:el.dataset.w);
-  const saved=(me.glossary||[]).includes(entry?entry.word:el.dataset.w);
-  $("#pwSave").textContent=saved?"✓ في مفرداتي":"أضف لمفرداتي";
-  $("#pwSave").className="btn sm "+(saved?"ghost":"primary");
-  $("#pwSave").onclick=()=>{
-    if(!entry) return toast("الكلمة غير موجودة في القاموس بعد");
-    me.glossary=me.glossary||[];
-    const i=me.glossary.indexOf(entry.word);
-    if(i<0) me.glossary.push(entry.word); else me.glossary.splice(i,1);
-    saveLocal();
-    try{ updateDoc(doc(db,"students",me.id),{glossary:me.glossary}); }catch(e){}
-    openWord(el,cb);
-  };
-  const r=el.getBoundingClientRect();
+  $("#pwEx").innerHTML=entry&&entry.ex?`<b>Example:</b> ${esc(entry.ex)}`:"";
+  const pop=$("#wordPop");
   pop.classList.add("show");
-  if(!window.matchMedia("(max-width:640px)").matches){
-    const pw=pop.offsetWidth,ph=pop.offsetHeight;
-    let left=Math.min(Math.max(10,r.left),window.innerWidth-pw-10);
-    let top=r.bottom+8; if(top+ph>window.innerHeight-8) top=Math.max(8,r.top-ph-8);
-    pop.style.left=left+"px"; pop.style.top=top+"px";
-  }
-  if(wordCb) wordCb(entry);
+  // position near word if possible
+  const r=el.getBoundingClientRect();
+  const top = Math.min(window.innerHeight - 260, r.bottom + 8);
+  const left = Math.min(window.innerWidth - 340, Math.max(10, r.left));
+  pop.style.top = Math.max(70, top) + "px";
+  pop.style.left = left + "px";
+  pop.style.right = "auto";
+  $("#pwSpeak").onclick=()=>speak(el.dataset.w);
 }
 function closeWord(){ $("#wordPop").classList.remove("show"); $$(".w.active").forEach(x=>x.classList.remove("active")); wordEl=null; }
-$("#pwClose").onclick=()=>{ closeWord(); if(cur.screen==="reading") complete(cur.unit,"reading",100); };
-
+$("#pwClose").onclick=()=>{ closeWord(); };
 /* ======================= مفردات ======================= */
 let deck={list:[],i:0,shown:false};
 function screenVocab(){
@@ -517,12 +550,17 @@ function screenProfile(){
 function startQuiz(unit,opts={}){
   let pool=questionsAll.filter(q=>!unit||q.unit===unit);
   if(opts.skill) pool=pool.filter(q=>q.skill===opts.skill);
+  if(opts.textId){
+    const byText = pool.filter(q=>q.textId===opts.textId);
+    // if questions are tagged by textId use them; else fall back to unit reading questions
+    if(byText.length) pool = byText;
+  }
   if(pool.length<3) pool=questionsAll.filter(q=>!unit||q.unit===unit);
   if(!pool.length){ toast("لا توجد أسئلة كافية بعد"); return; }
   const count = +(opts.count || (opts.skill==="reading" ? (config.readingQuestionsCount||10) : 10));
   quiz={
     items:shuffle(pool).slice(0,count), idx:0, score:0, correct:0,
-    unit:unit||null, mode:opts.mode||"normal", skill:opts.skill||null, answered:false,
+    unit:unit||null, mode:opts.mode||"normal", skill:opts.skill||null, textId:opts.textId||null, answered:false,
     seconds:opts.mode==="speed"?180:0, timer:null, showAr:false
   };
   $("#quiz").classList.add("on");
@@ -658,9 +696,12 @@ document.addEventListener("click",e=>{
     openListen:()=>go("listen",u),
     openGrammar:()=>startQuiz(u,{skill:"grammar",count:6}),
     startQuiz:()=>startQuiz(u,{count:10}),
-    readAll:()=>{ const txt=$("#readerText p")?.textContent||READINGS[cur.unit]||""; speakText(txt); },
-    stopRead:()=>speakStop(),
-    toggleAr:()=>{ showAr=!showAr; renderScreen(); },
+    openText:()=>openReadingText(t.dataset.tid),
+    rdClose:()=>closeReadingModal(),
+    rdListen:()=>{ if(curText) speakText(curText.text||""); },
+    rdStop:()=>speakStop(),
+    rdToggleAr:()=>{ rdShowAr=!rdShowAr; renderReadingModal(); bindTap($("#readerText p")); },
+    startTextQuiz:()=>startQuiz(cur.unit,{count:+(config.readingQuestionsCount||10), skill:"reading", textId:t.dataset.tid||null}),
     startReadingQuiz:()=>startQuiz(u,{count:+(config.readingQuestionsCount||10), skill:"reading"}),
     doneReading:async()=>{ speakStop(); await complete(u,"reading",100); go("unit",u); },
     doneListen:async()=>{ await complete(u,"listen",100); go("unit",u); },
@@ -690,7 +731,7 @@ document.addEventListener("click",e=>{
     checkAnswer:()=>answer($("#qInput")?$("#qInput").value:""),
     nextQ:()=>nextQ(),
     quizClose:()=>closeQuiz(),
-    againQuiz:()=>{ const unit=quiz?.unit,mode=quiz?.mode,skill=quiz?.skill; closeQuiz(); startQuiz(unit,{mode,skill,count:+(config.readingQuestionsCount||10)}); },
+    againQuiz:()=>{ const unit=quiz?.unit,mode=quiz?.mode,skill=quiz?.skill,textId=quiz?.textId; closeQuiz(); startQuiz(unit,{mode,skill,textId,count:+(config.readingQuestionsCount||10)}); },
     logout:async()=>{
       try{ await signOut(auth); }catch(e){}
       localStorage.removeItem("emar_me_v1"); location.reload();
@@ -700,8 +741,10 @@ document.addEventListener("click",e=>{
 });
 
 document.addEventListener("click",e=>{
-  if(!e.target.closest("#wordPop") && !e.target.closest(".w") && wordEl) closeWord();
+  const pop=$("#wordPop");
+  if(pop && pop.classList.contains("show") && !e.target.closest("#wordPop") && !e.target.closest(".w")) closeWord();
 });
+$("#rdClose")?.addEventListener("click", closeReadingModal);
 
 /* ======================= تهجئة الكلمة ======================= */
 let spell=null;

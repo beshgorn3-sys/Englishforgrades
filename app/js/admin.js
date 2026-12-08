@@ -609,11 +609,12 @@ function bindQuestions(){
   });
 }
 function questionForm(q){
-  const isEdit=!!q; const d=q||{unit:1,lesson:"",skill:"reading",type:"mcq",difficulty:"medium",text:"",textAr:"",options:[],optionsAr:[],answer:"",explanation:"",points:2};
+  const isEdit=!!q; const d=q||{unit:1,lesson:"",textId:"",skill:"reading",type:"mcq",difficulty:"medium",text:"",textAr:"",options:[],optionsAr:[],answer:"",explanation:"",points:2};
   const r=openModal({title:isEdit?"تعديل سؤال":"سؤال جديد",wide:true,body:`
     <div class="form-grid">
       <div class="field"><label>الوحدة</label><select class="select" id="fUnit">${UNITS.map(u=>`<option value="${u.n}" ${d.unit==u.n?"selected":""}>${u.n}. ${esc(u.title)}</option>`).join("")}</select></div>
       <div class="field"><label>الدرس</label><input class="input" id="fLesson" value="${esc(d.lesson)}"></div>
+      <div class="field"><label>نص القراءة (اختياري)</label><select class="select" id="fTextId"><option value="">— عام للوحدة —</option>${((READING_TEXTS[String(d.unit)]||READING_TEXTS[d.unit]||[]).map(t=>`<option value="${esc(t.id)}" ${d.textId===t.id?"selected":""}>${esc(t.title)}</option>`)).join("")}</select></div>
       <div class="field"><label>المهارة</label><select class="select" id="fSkill">${Object.entries(SKILLS).map(([k,v])=>`<option value="${k}" ${d.skill===k?"selected":""}>${v}</option>`).join("")}</select></div>
       <div class="field"><label>النوع</label><select class="select" id="fType">${Object.entries(QTYPES).map(([k,v])=>`<option value="${k}" ${d.type===k?"selected":""}>${v}</option>`).join("")}</select></div>
       <div class="field"><label>الصعوبة</label><select class="select" id="fDiff">${Object.entries(DIFFS).map(([k,v])=>`<option value="${k}" ${d.difficulty===k?"selected":""}>${v}</option>`).join("")}</select></div>
@@ -626,7 +627,7 @@ function questionForm(q){
       <div class="field full"><label>الشرح</label><textarea class="input" id="fExpl" rows="2">${esc(d.explanation)}</textarea></div>
     </div>`,footer:`<button class="btn primary" id="fSave">حفظ</button><button class="btn ghost" data-close>إلغاء</button>`});
   r.querySelector("#fSave").onclick=async()=>{
-    const o={id:d.id||uid("q"),unit:Number($("#fUnit").value),lesson:$("#fLesson").value.trim(),skill:$("#fSkill").value,
+    const o={id:d.id||uid("q"),unit:Number($("#fUnit").value),lesson:$("#fLesson").value.trim(),textId:($("#fTextId")?$("#fTextId").value:"").trim(),skill:$("#fSkill").value,
       type:$("#fType").value,difficulty:$("#fDiff").value,points:Number($("#fPoints").value)||2,
       text:$("#fText").value.trim(),textAr:$("#fTextAr").value.trim(),
       options:$("#fOptions").value.split("\n").map(x=>x.trim()).filter(Boolean),
