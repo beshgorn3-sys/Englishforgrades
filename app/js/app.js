@@ -25,6 +25,15 @@ function toast(msg){
   clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2300);
 }
 function saveLocal(){ try{ localStorage.setItem("emar_me_v1", JSON.stringify(me)); }catch(e){} }
+const PREF_KEY="emar_pref_v1";
+function loadPref(){ try{ return JSON.parse(localStorage.getItem(PREF_KEY)||"{}"); }catch(e){ return {}; } }
+function savePref(p){ try{ localStorage.setItem(PREF_KEY, JSON.stringify(p)); }catch(e){} }
+let pref = Object.assign({dark:false,font:"md",dailyGoal:30,notes:{}}, loadPref());
+function applyPref(){
+  document.body.classList.toggle("dark", !!pref.dark);
+  document.body.dataset.font = pref.font||"md";
+}
+function setPref(patch){ pref={...pref,...patch}; savePref(pref); applyPref(); }
 
 /* ======================= state ======================= */
 let config={...DEFAULT_CONFIG};
@@ -36,6 +45,7 @@ let authPromise=null, booted=false, loggingIn=false;
 
 /* ======================= بدء ======================= */
 async function init(){
+  applyPref();
   // Anonymous auth may be disabled in some Firebase projects; content still loads if rules allow reads.
   authPromise=studentSignIn().catch(()=>null);
 
@@ -138,7 +148,7 @@ function go(s,arg){
   window.scrollTo({top:0,behavior:"instant"});
 }
 function renderHeader(){
-  const titles={home:"رحلتك في الإنجليزية",unit:"الوحدة "+cur.unit,games:"الألعاب",leaders:"لوحة المتصدرين",profile:"ملفي",reading:"القراءة",vocab:"المفردات",listen:"الاستماع",memory:"لعبة الذاكرة",spell:"تهجئة الكلمة"};
+  const titles={home:"رحلتك في الإنجليزية",unit:"الوحدة "+cur.unit,games:"الألعاب",leaders:"لوحة المتصدرين",profile:"ملفي",reading:"القراءة",vocab:"المفردات",listen:"الاستماع",memory:"لعبة الذاكرة",spell:"تهجئة الكلمة",scramble:"رتب الجملة",plan:"خطة الدراسة",certificate:"الشهادة",glossary:"القاموس"};
   $("#hello").textContent="مرحباً "+me.name.split(" ")[0]+" 👋";
   $("#topTitle").textContent=titles[cur.screen]||"Emar Quest";
 }
@@ -146,7 +156,7 @@ function renderScreen(){
   const f={
     home:screenHome,unit:screenUnit,reading:screenReading,vocab:screenVocab,
     listen:screenListen,games:screenGames,leaders:screenLeaders,profile:screenProfile,
-    memory:screenMemory,spell:screenSpell
+    memory:screenMemory,spell:screenSpell,scramble:screenScramble,plan:screenPlan,certificate:screenCertificate,glossary:screenGlossary
   }[cur.screen];
   const out=f?f():"";
   if(out && typeof out.then==="function"){
@@ -521,41 +531,105 @@ async function screenLeaders(){
 }
 
 /* ======================= ملفي ======================= */
+function accuracy(){
+  const a=me?.stats?.answered||0, c=me?.stats?.correct||0;
+  return a?Math.round(c/a*100):0;
+}
+function todayKey(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function todayXP(){ return (me?.dailyXP && me.dailyXP[todayKey()])||0; }
+function addDailyXP(n){
+  if(!me.dailyXP) me.dailyXP={};
+  const k=todayKey(); me.dailyXP[k]=(me.dailyXP[k]||0)+n;
+}
+function recordAnswer(q,ok){
+  if(!me.stats) me.stats={answered:0,correct:0,wrong:0};
+  me.stats.answered++; if(ok) me.stats.correct++; else me.stats.wrong++;
+  if(!ok){
+    if(!me.wrongs) me.wrongs=[];
+    const id=q.id||q.text;
+    if(!me.wrongs.find(x=>x.id===id)) me.wrongs.unshift({id,unit:q.unit,skill:q.skill,text:q.text,textAr:q.textAr||"",options:q.options||[],optionsAr:q.optionsAr||[],answer:q.answer,type:q.type});
+    me.wrongs=me.wrongs.slice(0,80);
+  }
+}
 function screenProfile(){
   const bs=badges();
+  const acc=accuracy();
+  const wrongs=(me.wrongs||[]).length;
+  const goal=pref.dailyGoal||30;
+  const today=todayXP();
+  const totalQ=me?.stats?.answered||0;
   return `
     <div class="card" style="text-align:center">
       <div style="width:64px;height:64px;border-radius:50%;background:var(--teal-l);display:grid;place-items:center;font-size:26px;margin:0 auto 8px">👤</div>
       <h3 style="margin:0;font-size:17px">${esc(me.name)}</h3>
       <div class="hint">${esc(me.classCode||"")}</div>
       <div class="hero-stats" style="justify-content:center;margin:14px 0 0">
-        <div class="hstat"><b>${me.xp}</b><span>XP</span></div>
+        <div class="hstat"><b>${me.xp||0}</b><span>XP</span></div>
         <div class="hstat"><b>${completedCount()}</b><span>وحدات</span></div>
         <div class="hstat"><b>🔥${me.streak||1}</b><span>سلسلة</span></div>
       </div>
     </div>
+
+    <div class="card"><h3>🎯 هدف اليوم</h3>
+      <div class="hint">اكتسب ${today} / ${goal} XP اليوم</div>
+      <div class="prog"><div style="width:${Math.min(100,Math.round((today/goal)*100))}%"></div></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn ghost sm" data-act="setGoal" data-goal="20">20</button>
+        <button class="btn ghost sm" data-act="setGoal" data-goal="30">30</button>
+        <button class="btn ghost sm" data-act="setGoal" data-goal="50">50</button>
+        <button class="btn ghost sm" data-act="setGoal" data-goal="80">80</button>
+      </div>
+    </div>
+
+    <div class="card"><h3>⚙️ الإعدادات</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ${pref.dark?"primary":"ghost"} sm" data-act="toggleDark">${pref.dark?"☀️ وضع فاتح":"🌙 وضع ليلي"}</button>
+        <button class="btn ghost sm" data-act="fontSize">🔤 الخط: ${pref.font==="sm"?"صغير":pref.font==="lg"?"كبير":"متوسط"}</button>
+        <button class="btn ghost sm" data-act="dailyPractice">📅 تمرين اليوم</button>
+      </div>
+    </div>
+
+    <div class="card"><h3>📊 إحصائياتي</h3>
+      <div class="stat-row"><span>الدقة</span><b>${acc}%</b></div>
+      <div class="stat-row"><span>إجمالي الأسئلة المجابة</span><b>${totalQ}</b></div>
+      <div class="stat-row"><span>أسئلة خاطئة للمراجعة</span><b>${wrongs}</b></div>
+      <div class="stat-row"><span>الكلمات المحفوظة</span><b>${(me.glossary||[]).length}</b></div>
+    </div>
+
+    <div class="card"><h3>🧰 أدوات سريعة</h3>
+      <div class="tools-grid" style="padding:0">
+        <button class="tool-btn" data-act="reviewMistakes"><span class="ico">🧠</span><div class="t">مراجعة أخطائي</div><div class="s">تدرب على الأخطاء</div></button>
+        <button class="tool-btn" data-act="dailyPractice"><span class="ico">🎯</span><div class="t">اختبار سريع</div><div class="s">10 أسئلة متنوعة</div></button>
+        <button class="tool-btn" data-act="vocabQuiz"><span class="ico">🔤</span><div class="t">اختبار مفردات</div><div class="s">معنى الكلمة</div></button>
+        <button class="tool-btn" data-act="scrambleGame"><span class="ico">🧩</span><div class="t">رتب الجملة</div><div class="s">تمرين ترتيب كلمات</div></button>
+        <button class="tool-btn" data-act="trueFalseGame"><span class="ico">✅</span><div class="t">صح / خطأ</div><div class="s">تمرين سريع</div></button>
+        <button class="tool-btn" data-act="openStudyPlan"><span class="ico">🗺️</span><div class="t">خطة الدراسة</div><div class="s">مهام مقترحة</div></button>
+        <button class="tool-btn" data-act="openCertificate"><span class="ico">📜</span><div class="t">شهادة</div><div class="s">ملخص إنجازك</div></button>
+        <button class="tool-btn" data-act="shareProgress"><span class="ico">📤</span><div class="t">مشاركة</div><div class="s">انسخ تقدمك</div></button>
+      </div>
+    </div>
+
     <div class="card"><h3>شاراتي</h3><div class="badge-grid">
       ${bs.map(b=>`<div class="badge ${b.got?"got":""}"><span class="ico">${b.ico}</span>${b.name}</div>`).join("")}
     </div></div>
     <div class="card"><h3>مفرداتي (${(me.glossary||[]).length})</h3>
-      ${(me.glossary||[]).length?`<div>${me.glossary.map(w=>{
+      ${(me.glossary||[]).length?`<div>${me.glossary.slice(0,40).map(w=>{
         const v=vocabAll.find(x=>x.word===w);
         return `<div class="kv"><span style="direction:ltr;font-weight:700">${esc(w)}</span><b>${esc(v?v.ar:"—")}</b></div>`;
-      }).join("")}</div>`:'<div class="hint">اضغط أي كلمة أثناء القراءة وأضفها إلى قاموسك.</div>'}
+      }).join("")}${(me.glossary||[]).length>40?`<div class="hint">+${(me.glossary||[]).length-40} كلمات أخرى</div>`:""}</div>`:'<div class="hint">اضغط أي كلمة أثناء القراءة وأضفها إلى قاموسك.</div>'}
     </div>
     <button class="btn ghost block" data-act="logout">تسجيل الخروج</button>`;
 }
 
 /* ======================= الاختبارات ======================= */
 function startQuiz(unit,opts={}){
-  let pool=questionsAll.filter(q=>!unit||q.unit===unit);
-  if(opts.skill) pool=pool.filter(q=>q.skill===opts.skill);
-  if(opts.textId){
+  let pool = opts.pool ? [...opts.pool] : questionsAll.filter(q=>!unit||q.unit===unit);
+  if(!opts.pool && opts.skill) pool=pool.filter(q=>q.skill===opts.skill);
+  if(!opts.pool && opts.textId){
     const byText = pool.filter(q=>q.textId===opts.textId);
-    // if questions are tagged by textId use them; else fall back to unit reading questions
     if(byText.length) pool = byText;
   }
-  if(pool.length<3) pool=questionsAll.filter(q=>!unit||q.unit===unit);
+  if(!opts.pool && pool.length<3) pool=questionsAll.filter(q=>!unit||q.unit===unit);
   if(!pool.length){ toast("لا توجد أسئلة كافية بعد"); return; }
   const count = +(opts.count || (opts.skill==="reading" ? (config.readingQuestionsCount||10) : 10));
   quiz={
@@ -627,6 +701,7 @@ function answer(val){
     : isRight(q, $("#qInput")?$("#qInput").value:"");
   if(right){ quiz.correct++; quiz.score+=(q.points||2); toast("✅ إجابة صحيحة!"); }
   else toast("❌ الإجابة: "+(q.answer||"—"));
+  try{ recordAnswer(q,right); }catch(e){}
   $$("#qBody .opt").forEach(b=>{
     if(norm(b.dataset.o)===norm(q.answer)) b.classList.add("correct");
     else if(norm(b.dataset.o)===norm(val)) b.classList.add("wrong");
@@ -648,7 +723,7 @@ async function finishQuiz(){
   const pctScore=Math.round(quiz.score/Math.max(1,total)*100);
   const stars=pctScore>=90?3:pctScore>=70?2:pctScore>=50?1:0;
   const gain=Math.max(5,Math.round(pctScore/10));
-  me.xp+=gain; saveLocal();
+  me.xp+=gain; addDailyXP(gain); saveLocal();
   const qz=quiz;
   setDoc(doc(db,"attempts",me.id+"_"+Date.now()),{
     uid:me.id,unit:qz.unit,mode:qz.mode,score:pctScore,correct:qz.correct,
@@ -673,6 +748,113 @@ async function finishQuiz(){
 function closeQuiz(){
   if(quiz&&quiz.timer) clearInterval(quiz.timer);
   quiz=null; $("#quiz").classList.remove("on"); renderScreen();
+}
+
+/* ======================= أدوات إضافية ======================= */
+function startMistakesReview(){
+  const pool=(me?.wrongs||[]).map(w=>({id:w.id,unit:w.unit||1,skill:w.skill||"reading",type:w.type||"mcq",text:w.text,textAr:w.textAr||"",options:w.options||[],answer:w.answer,points:2,difficulty:"medium"})).filter(q=>q.text && q.answer);
+  if(pool.length<2){ toast("لا توجد أخطاء محفوظة للمراجعة بعد"); return; }
+  startQuiz(null,{count:Math.min(10,pool.length),mode:"review",pool});
+}
+function startVocabQuiz(){
+  const pool=shuffle(vocabAll.filter(v=>v.ar&&v.word)).slice(0,10).map(v=>{
+    const wrong=shuffle(vocabAll.filter(x=>x.ar&&x.ar!==v.ar)).slice(0,3).map(x=>x.ar);
+    const opts=shuffle([v.ar,...wrong]);
+    return {id:"vq_"+v.word,unit:v.unit||1,skill:"vocab",type:"mcq",difficulty:"easy",text:`What is the meaning of "${v.word}"?`,textAr:`ما معنى كلمة "${v.word}"؟`,options:opts,answer:v.ar,points:1};
+  });
+  if(pool.length<3){ toast("لا توجد مفردات كافية"); return; }
+  startQuiz(null,{count:pool.length,mode:"vocabQuiz",pool});
+}
+function startScrambleRound(){
+  const sentences=[
+    {en:"Education is the key to success",ar:"التعليم هو مفتاح النجاح"},
+    {en:"I learn from my mistakes",ar:"أتعلم من أخطائي"},
+    {en:"She reads a book every day",ar:"هي تقرأ كتاباً كل يوم"},
+    {en:"We must respect human rights",ar:"يجب أن نحترم حقوق الإنسان"},
+    {en:"The weather is very cold today",ar:"الطقس بارد جداً اليوم"},
+    {en:"He never gave up on his dream",ar:"لم يستسلم أبداً عن حلمه"},
+    {en:"Reading helps us learn new words",ar:"القراءة تساعدنا على تعلم كلمات جديدة"},
+    {en:"They worked hard to achieve success",ar:"عملوا بجد لتحقيق النجاح"}
+  ];
+  const pick=sentences[Math.floor(Math.random()*sentences.length)];
+  const words=pick.en.split(/\s+/);
+  scramble={target:words,ar:pick.ar,picked:[],pool:shuffle(words.map((w,i)=>({w,i,id:i+"_"+Math.random().toString(36).slice(2,5)}))),done:false};
+}
+let scramble=null;
+function screenScramble(){
+  if(!scramble) startScrambleRound();
+  const answer=scramble.picked.map(x=>x.w).join(" ");
+  const ok=scramble.done && answer===scramble.target.join(" ");
+  return `
+    <div class="page-head"><button class="back" data-act="games">←</button><h2>🧩 رتب الجملة</h2></div>
+    <div class="card"><div class="hint">رتب الكلمات لتكوين الجملة الصحيحة.</div>
+      <div style="direction:ltr;text-align:left;font-weight:900;font-size:18px;margin:10px 0;min-height:32px">${esc(answer||"—")}</div>
+      <div class="hint" style="margin-bottom:10px">المعنى: ${esc(scramble.ar)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        ${scramble.pool.map(x=>{
+          const used=scramble.picked.some(p=>p.id===x.id);
+          return `<button class="btn ${used?"ghost":"primary"} sm" data-act="scrPick" data-id="${esc(x.id)}" ${used?"disabled":""}>${esc(x.w)}</button>`;
+        }).join("")}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost sm" data-act="scrUndo">↩ تراجع</button>
+        <button class="btn ghost sm" data-act="scrReset">🔄 إعادة</button>
+        <button class="btn primary sm" data-act="scrCheck">تحقق</button>
+        <button class="btn amber sm" data-act="scrNext">التالي</button>
+      </div>
+      ${scramble.done?`<div class="banner" style="margin-top:10px">${ok?"✅ أحسنت! جملة صحيحة.":"❌ حاول مرة أخرى. الجملة الصحيحة: <span style='direction:ltr'>"+esc(scramble.target.join(" "))+"</span>"}</div>`:""}
+    </div>`;
+}
+function screenPlan(){
+  const nextUnit = UNITS.find(u=>pct(u.n)<100) || UNITS[0];
+  const tasks=[
+    {ico:"📖",t:"اقرأ نصاً من الوحدة "+nextUnit.n,s:nextUnit.title,a:"openReading",u:nextUnit.n},
+    {ico:"🔤",t:"راجع مفردات الوحدة "+nextUnit.n,s:"بطاقات + حفظ كلمات",a:"openVocab",u:nextUnit.n},
+    {ico:"📝",t:"حل اختبار النص",s:"10 أسئلة من بنك القراءة",a:"startReadingQuiz",u:nextUnit.n},
+    {ico:"🧠",t:"راجع أخطاءك",s:"الأسئلة التي أخطأت بها",a:"reviewMistakes",u:nextUnit.n},
+    {ico:"🎮",t:"العب لعبة تعليمية",s:"ذاكرة/تهجئة/سرعة",a:"games",u:nextUnit.n},
+  ];
+  return `
+    <div class="page-head"><button class="back" data-act="profile">←</button><h2>🗺️ خطة الدراسة</h2></div>
+    <div class="card"><div style="font-weight:900">الوحدة المقترحة الآن: ${nextUnit.n}. ${esc(nextUnit.title)}</div><div class="hint">أكمل المهام التالية لتحقق تقدماً يومياً.</div></div>
+    ${tasks.map(x=>`<div class="reading-item"><div class="ri-title">${x.ico} ${esc(x.t)}</div><div class="ri-title-ar">${esc(x.s)}</div><div class="ri-actions"><button class="btn primary sm" data-act="${x.a}" data-u="${x.u}">ابدأ</button></div></div>`).join("")}`;
+}
+function screenCertificate(){
+  const done=UNITS.filter(u=>pct(u.n)===100).length;
+  const acc=accuracy();
+  return `
+    <div class="page-head"><button class="back" data-act="profile">←</button><h2>📜 شهادة الإنجاز</h2></div>
+    <div class="card" style="text-align:center;border:2px solid #d8c38a;background:linear-gradient(180deg,#fffdf5,#fff)">
+      <div style="font-size:34px">🏆</div>
+      <h2 style="margin:8px 0">شهادة تقدير</h2>
+      <div class="hint">تُمنح إلى</div>
+      <div style="font-size:24px;font-weight:900;color:var(--teal);margin:8px 0">${esc(me?.name||"طالب")}</div>
+      <div class="hint">لإتمامه ${done} من ${UNITS.length} وحدة في تطبيق Emar Quest</div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+        <span class="pill">XP ${me?.xp||0}</span><span class="pill">الدقة ${acc}%</span><span class="pill">المستوى ${me?.level||1}</span>
+      </div>
+      <div class="hint" style="margin-top:14px">English for Grade 12 — Student's Book & Activity Book</div>
+    </div>
+    <div style="padding:0 16px 18px"><button class="btn primary block" data-act="shareProgress">📤 مشاركة/نسخ الملخص</button></div>`;
+}
+function screenGlossary(){
+  const q=(cur.glossQ||"").toLowerCase();
+  const items=vocabAll.filter(v=>{
+    if(!q) return (me?.glossary||[]).includes(v.word) || v.unit===cur.unit;
+    return String(v.word).toLowerCase().includes(q) || String(v.ar||"").includes(q) || String(v.en||"").toLowerCase().includes(q);
+  }).slice(0,120);
+  return `
+    <div class="page-head"><button class="back" data-act="profile">←</button><h2>📚 القاموس</h2></div>
+    <div class="card"><input class="input" id="glossSearch" placeholder="ابحث عن كلمة إنكليزية أو عربية..." value="${esc(cur.glossQ||"")}" style="direction:ltr;text-align:left"></div>
+    <div class="card"><div class="hint">النتائج: ${items.length}</div>
+      ${items.map(v=>`<div class="kv"><span style="direction:ltr;font-weight:700;cursor:pointer" data-act="speakWord" data-word="${esc(v.word)}">${esc(v.word)} 🔊</span><b>${esc(v.ar||"")}</b></div>`).join("") || '<div class="hint">لا توجد نتائج.</div>'}
+    </div>`;
+}
+async function shareProgress(){
+  const done=UNITS.filter(u=>pct(u.n)===100).length;
+  const text=`Emar Quest\n${me?.name||"طالب"}\nXP: ${me?.xp||0}\nLevel: ${me?.level||1}\nUnits: ${done}/${UNITS.length}\nAccuracy: ${accuracy()}%`;
+  try{ await navigator.clipboard.writeText(text); toast("تم نسخ ملخص التقدم"); }
+  catch(e){ prompt("انسخ الملخص:", text); }
 }
 
 /* ======================= أحداث ======================= */
@@ -732,6 +914,24 @@ document.addEventListener("click",e=>{
     nextQ:()=>nextQ(),
     quizClose:()=>closeQuiz(),
     againQuiz:()=>{ const unit=quiz?.unit,mode=quiz?.mode,skill=quiz?.skill,textId=quiz?.textId; closeQuiz(); startQuiz(unit,{mode,skill,textId,count:+(config.readingQuestionsCount||10)}); },
+    toggleDark:()=>{ setPref({dark:!pref.dark}); render(); },
+    fontSize:()=>{ const next=pref.font==="sm"?"md":pref.font==="md"?"lg":"sm"; setPref({font:next}); render(); },
+    setGoal:()=>{ setPref({dailyGoal:+t.dataset.goal||30}); toast("تم تحديد الهدف اليومي"); render(); },
+    reviewMistakes:()=>startMistakesReview(),
+    dailyPractice:()=>startQuiz(null,{count:10,mode:"daily"}),
+    vocabQuiz:()=>startVocabQuiz(),
+    scrambleGame:()=>go("scramble"),
+    trueFalseGame:()=>startQuiz(null,{skill:"reading",count:10,mode:"tf"}),
+    openStudyPlan:()=>go("plan"),
+    openCertificate:()=>go("certificate"),
+    openGlossary:()=>go("glossary"),
+    shareProgress:()=>shareProgress(),
+    scrPick:()=>{ if(!scramble) return; const item=scramble.pool.find(x=>x.id===t.dataset.id); if(item && !scramble.picked.some(p=>p.id===item.id)){ scramble.picked.push(item); render(); } },
+    scrUndo:()=>{ if(scramble){ scramble.picked.pop(); scramble.done=false; render(); } },
+    scrReset:()=>{ if(scramble){ scramble.picked=[]; scramble.done=false; render(); } },
+    scrCheck:()=>{ if(scramble){ scramble.done=true; const ok=scramble.picked.map(x=>x.w).join(" ")===scramble.target.join(" "); if(ok){ if(me){ me.xp=(me.xp||0)+5; addDailyXP(5); saveLocal(); syncStudent(); } toast("✅ ممتاز! +5 XP"); } render(); } },
+    scrNext:()=>{ startScrambleRound(); render(); },
+    speakWord:()=>speak(t.dataset.word),
     logout:async()=>{
       try{ await signOut(auth); }catch(e){}
       localStorage.removeItem("emar_me_v1"); location.reload();
@@ -745,6 +945,14 @@ document.addEventListener("click",e=>{
   if(pop && pop.classList.contains("show") && !e.target.closest("#wordPop") && !e.target.closest(".w")) closeWord();
 });
 $("#rdClose")?.addEventListener("click", closeReadingModal);
+document.addEventListener("input",e=>{
+  if(e.target && e.target.id==="glossSearch"){
+    cur.glossQ=e.target.value;
+    const pos=e.target.selectionStart;
+    render();
+    const inp=$("#glossSearch"); if(inp){ inp.focus(); inp.setSelectionRange(pos,pos); }
+  }
+});
 
 /* ======================= تهجئة الكلمة ======================= */
 let spell=null;
