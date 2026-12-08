@@ -129,6 +129,7 @@ function boot(){
 
 /* ======================= تنقل ======================= */
 function go(s,arg){
+  if(cur.screen==="reading" && s!=="reading") speakStop();
   cur={screen:s,unit:arg||cur.unit};
   $$("#tabbar .tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===s));
   renderHeader();
@@ -136,7 +137,7 @@ function go(s,arg){
   window.scrollTo({top:0,behavior:"instant"});
 }
 function renderHeader(){
-  const titles={home:"رحلتك في الإنجليزية",unit:"الوحدة "+cur.unit,games:"الألعاب",leaders:"لوحة المتصدرين",profile:"ملفي",reading:"القراءة",vocab:"المفردات",listen:"الاستماع",memory:"لعبة الذاكرة"};
+  const titles={home:"رحلتك في الإنجليزية",unit:"الوحدة "+cur.unit,games:"الألعاب",leaders:"لوحة المتصدرين",profile:"ملفي",reading:"القراءة",vocab:"المفردات",listen:"الاستماع",memory:"لعبة الذاكرة",spell:"تهجئة الكلمة"};
   $("#hello").textContent="مرحباً "+me.name.split(" ")[0]+" 👋";
   $("#topTitle").textContent=titles[cur.screen]||"Emar Quest";
 }
@@ -144,7 +145,7 @@ function renderScreen(){
   const f={
     home:screenHome,unit:screenUnit,reading:screenReading,vocab:screenVocab,
     listen:screenListen,games:screenGames,leaders:screenLeaders,profile:screenProfile,
-    memory:screenMemory
+    memory:screenMemory,spell:screenSpell
   }[cur.screen];
   const out=f?f():"";
   if(out && typeof out.then==="function"){
@@ -153,6 +154,7 @@ function renderScreen(){
   } else $("#screen").innerHTML=out||"";
   if(cur.screen==="reading") bindReading();
   if(cur.screen==="memory") bindMemory();
+  if(cur.screen==="spell") bindSpell();
 }
 
 /* ======================= تقدّم ======================= */
@@ -245,7 +247,14 @@ function screenReading(){
   const text=READINGS[cur.unit]||"النص غير متوفر بعد.";
   return `
     <div class="page-head"><button class="back" data-act="openUnit" data-u="${cur.unit}">←</button><h2>${esc(u.title)}</h2></div>
-    <div class="banner">💡 اضغط على أي كلمة لتظهر ترجمتها العربية ونطقها ومرادفها.</div>
+    <div class="banner">💡 اضغط على أي كلمة إنكليزية لترى ترجمتها العربية ومعناها/مرادفها بالإنكليزية، ثم استمع لنطقها.</div>
+    <div class="card" style="margin:0 16px 10px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn primary sm" data-act="readAll">🔊 اقرأ النص كاملاً</button>
+        <button class="btn ghost sm" data-act="stopRead">⏹ إيقاف</button>
+        <span class="hint" style="margin:0">السرعة: ${esc(String(ttsRate()))}x</span>
+      </div>
+    </div>
     <div class="reader"><div class="reader-card" id="readerText"><div class="rd-title">${esc(u.title)}</div><p>${esc(text)}</p></div></div>
     <div style="padding:0 16px 18px"><button class="btn primary block" data-act="doneReading" data-u="${cur.unit}">✅ أكملت القراءة +10 XP</button></div>`;
 }
@@ -274,18 +283,33 @@ function bindReading(){
 }
 
 let wordEl=null, wordCb=null;
+function shortSynonyms(entry){
+  const src=(entry&&entry.syn)||[];
+  const out=[]; let total=0;
+  for(const s of src){
+    const clean=String(s||"").trim(); if(!clean) continue;
+    const words=clean.split(/\s+/).filter(Boolean);
+    if(total + words.length > 4) continue;
+    out.push(clean); total += words.length;
+    if(out.length>=3) break;
+  }
+  return out;
+}
 function openWord(el,cb){
   wordEl=el; wordCb=cb;
   $$(".w.active").forEach(x=>x.classList.remove("active"));
   el.classList.add("active");
-  const key=norm(el.dataset.w).replace(/s$/,"");
+  const key=norm(el.dataset.w).replace(/s$/,"").replace(/ed$/,"").replace(/ing$/,"");
   let entry=vocabAll.find(v=>norm(v.word)===norm(el.dataset.w))
-         || vocabAll.find(v=>norm(v.word)===key);
+         || vocabAll.find(v=>norm(v.word)===key)
+         || vocabAll.find(v=>norm(v.word).startsWith(key) || key.startsWith(norm(v.word)));
   const pop=$("#wordPop");
   $("#pwName").textContent=el.dataset.w;
   $("#pwIpa").textContent=entry?entry.ipa||"":"";
   $("#pwAr").textContent=entry?entry.ar:"هذه الكلمة ستُضاف للقاموس قريباً.";
-  $("#pwSyn").innerHTML=entry&&entry.syn&&entry.syn.length?"<b>Synonyms:</b> "+entry.syn.map(s=>esc(s)).join(" · "):"";
+  const syns=shortSynonyms(entry);
+  const enMeaning=entry?(entry.en||syns.join(" · ")||""):"";
+  $("#pwSyn").innerHTML=enMeaning?`<b>English meaning:</b> ${esc(enMeaning)}`:"";
   $("#pwEx").textContent=entry&&entry.ex?entry.ex:"";
   $("#pwSpeak").onclick=()=>speak(entry?entry.word:el.dataset.w);
   const saved=(me.glossary||[]).includes(entry?entry.word:el.dataset.w);
@@ -368,8 +392,9 @@ function screenGames(){
     <div style="padding:4px 16px">
       ${GAMES.map(g=>{
         const on=active[g.id]!==false;
+        const ico={cards:"🃏",memory:"🧠",speed:"⚡",boss:"👑",spell:"🔤"}[g.id]||"🎮";
         return `<button class="act" data-act="playGame" data-g="${g.id}" ${on?"":"disabled style=opacity:.5"}>
-          <div class="ico">${{cards:"🃏",memory:"🧠",speed:"⚡",boss:"👑"}[g.id]}</div>
+          <div class="ico">${ico}</div>
           <div style="flex:1"><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></div><div>→</div></button>`;
       }).join("")}
     </div>`;
@@ -377,35 +402,60 @@ function screenGames(){
 
 /* ======================= الذاكرة ======================= */
 function screenMemory(){
-  const src=vocabAll.slice(0,18);
-  const pairs=shuffle(src).slice(0,6);
-  mem={cards:shuffle([...pairs.map(v=>({id:v.word,txt:v.word,type:"w"})),...pairs.map(v=>({id:v.word,txt:v.ar,type:"a"}))]),open:[],matched:new Set(),moves:0};
+  const size = (mem && mem.size) || 16;
+  const pairCount = size===24 ? 12 : 8;
+  const src = shuffle(vocabAll.filter(v=>v.word && v.ar)).slice(0, Math.max(pairCount, 8));
+  const pairs = src.slice(0, pairCount);
+  mem={
+    size, pairCount,
+    cards:shuffle([
+      ...pairs.map(v=>({id:v.word,txt:v.word,type:"en",say:v.word})),
+      ...pairs.map(v=>({id:v.word,txt:v.ar,type:"ar",say:null}))
+    ]),
+    open:[], matched:new Set(), moves:0, lock:false
+  };
   return `
     <div class="page-head"><button class="back" data-act="games">←</button><h2>لعبة الذاكرة</h2><span class="tag" id="memMoves">0 محاولة</span></div>
-    <div class="banner">طابق الكلمة الإنجليزية مع ترجمتها العربية.</div>
-    <div class="memory-grid" id="memGrid">
-      ${mem.cards.map((c,i)=>`<button class="mem" data-i="${i}">${esc(c.txt)}</button>`).join("")}
+    <div class="banner">اقلب بطاقتين: طابق الكلمة الإنكليزية مع ترجمتها العربية. عند قلب البطاقة الإنكليزية ستُسمع الكلمة.</div>
+    <div style="padding:0 16px 10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn ${mem.size===16?"primary":"ghost"} sm" data-act="memSize" data-size="16">شبكة 16</button>
+      <button class="btn ${mem.size===24?"primary":"ghost"} sm" data-act="memSize" data-size="24">شبكة 24</button>
+      <button class="btn ghost sm" data-act="memRestart">↻ إعادة</button>
+    </div>
+    <div class="memory-grid ${mem.size===24?"m24":""}" id="memGrid">
+      ${mem.cards.map((c,i)=>`
+        <button class="mem" data-i="${i}" aria-label="بطاقة ${i+1}">
+          <span class="mem-num">${i+1}</span>
+          <span class="mem-face"><span class="mem-kind">${c.type==="en"?"EN":"AR"}</span><span class="mem-txt">${esc(c.txt)}</span></span>
+        </button>`).join("")}
     </div>`;
 }
 function bindMemory(){
-  $("#memGrid").onclick=e=>{
-    const b=e.target.closest(".mem"); if(!b) return;
+  const grid=$("#memGrid"); if(!grid) return;
+  grid.onclick=e=>{
+    const b=e.target.closest(".mem"); if(!b || !mem) return;
     const i=+b.dataset.i, c=mem.cards[i];
-    if(b.classList.contains("open")||b.classList.contains("matched")) return;
-    if(mem.open.length===2) return;
+    if(mem.lock || b.classList.contains("open")||b.classList.contains("matched")) return;
     b.classList.add("open"); mem.open.push(i);
+    if(c.type==="en") speak(c.say);
     if(mem.open.length===2){
       mem.moves++;
-      $("#memMoves").textContent=mem.moves+" محاولة";
+      const mv=$("#memMoves"); if(mv) mv.textContent=mem.moves+" محاولة";
       const [a,z]=mem.open.map(x=>mem.cards[x]);
       if(a.id===z.id && a.type!==z.type){
+        mem.lock=true;
         setTimeout(()=>{
-          mem.open.forEach(x=>{ const el=$(`.mem[data-i="${x}"]`); el.classList.remove("open"); el.classList.add("matched"); });
-          mem.matched.add(a.id); mem.open=[];
-          if(mem.matched.size===6){ toast("🎉 أحسنت! +20 XP"); me.xp+=20; saveLocal(); updateXP(); try{updateDoc(doc(db,"students",me.id),{xp:me.xp});}catch(e){} }
-        },500);
+          mem.open.forEach(x=>{ const el=$(`.mem[data-i="${x}"]`); if(el){ el.classList.remove("open"); el.classList.add("matched"); }});
+          mem.matched.add(a.id); mem.open=[]; mem.lock=false;
+          if(mem.matched.size===mem.pairCount){
+            toast("🎉 أحسنت! +20 XP");
+            me.xp=(me.xp||0)+20; saveLocal(); renderHeader();
+            try{updateDoc(doc(db,"students",me.id),{xp:me.xp});}catch(e){}
+          }
+        },520);
       } else {
-        setTimeout(()=>{ mem.open.forEach(x=>$(`.mem[data-i="${x}"]`).classList.remove("open")); mem.open=[]; },800);
+        mem.lock=true;
+        setTimeout(()=>{ mem.open.forEach(x=>{ const el=$(`.mem[data-i="${x}"]`); if(el) el.classList.remove("open"); }); mem.open=[]; mem.lock=false; },900);
       }
     }
   };
@@ -564,25 +614,34 @@ document.addEventListener("click",e=>{
     home:()=>go("home"),
     profile:()=>go("profile"),
     games:()=>go("games"),
-    openUnit:()=>go("unit",u),
+    openUnit:()=>{ speakStop(); go("unit",u); },
     openReading:()=>go("reading",u),
     openVocab:()=>{ deck={list:[],i:0,shown:false}; go("vocab",u); },
     openListen:()=>go("listen",u),
     openGrammar:()=>startQuiz(u,{skill:"grammar",count:6}),
     startQuiz:()=>startQuiz(u,{count:10}),
-    doneReading:async()=>{ await complete(u,"reading",100); go("unit",u); },
+    readAll:()=>{ const txt=$("#readerText p")?.textContent||READINGS[cur.unit]||""; speakText(txt); },
+    stopRead:()=>speakStop(),
+    doneReading:async()=>{ speakStop(); await complete(u,"reading",100); go("unit",u); },
     doneListen:async()=>{ await complete(u,"listen",100); go("unit",u); },
     doneVocab:async()=>{ await complete(u,"vocab",100); go("unit",u); },
     reveal:()=>{ deck.shown=true; renderScreen(); },
     cardPrev:()=>{ deck.i=(deck.i-1+deck.list.length)%deck.list.length; deck.shown=false; renderScreen(); },
     cardNext:()=>{ deck.i=(deck.i+1)%deck.list.length; deck.shown=false; renderScreen(); },
     speakWord:()=>speak(t.dataset.w),
+    memSize:()=>{ mem={...(mem||{}), size:+t.dataset.size||16}; renderScreen(); },
+    memRestart:()=>{ mem={...(mem||{}), size:(mem&&mem.size)||16}; renderScreen(); },
+    spellPick:()=>spellPick(t.dataset.lid),
+    spellUnpick:()=>spellUnpick(+t.dataset.slot),
+    spellClear:()=>{ if(spell){ spell.picked=[]; spell.wrong=false; renderScreen(); } },
+    spellNext:()=>{ newSpell(); renderScreen(); },
     playGame:()=>{
       const g=t.dataset.g;
       if(g==="cards"){ deck={list:[],i:0,shown:false}; go("vocab",cur.unit||1); }
       if(g==="memory") go("memory");
       if(g==="speed") startQuiz(null,{count:10,mode:"speed"});
       if(g==="boss") startQuiz(cur.unit,{count:10});
+      if(g==="spell") go("spell");
     },
     answer:()=>answer(t.dataset.o),
     checkAnswer:()=>answer($("#qInput")?$("#qInput").value:""),
@@ -601,13 +660,114 @@ document.addEventListener("click",e=>{
   if(!e.target.closest("#wordPop") && !e.target.closest(".w") && wordEl) closeWord();
 });
 
-/* نطق */
+/* ======================= تهجئة الكلمة ======================= */
+let spell=null;
+function pickSpellWord(){
+  const pool = vocabAll.filter(v=>/^[A-Za-z]{3,12}$/.test(String(v.word||"")) && v.ar);
+  const list = pool.length?pool:vocabAll.filter(v=>v.word&&v.ar);
+  return list[Math.floor(Math.random()*list.length)] || {word:"study",ar:"يدرس"};
+}
+function newSpell(){
+  const v=pickSpellWord();
+  const word=String(v.word||"").toLowerCase();
+  const letters=shuffle(word.split("").map((ch,i)=>({ch,i,id:i+"_"+Math.random().toString(36).slice(2,6)})));
+  spell={word,ar:v.ar||"",hint:v.en||(v.syn||[]).slice(0,2).join(" · ")||"",letters,picked:[],done:false,wrong:false};
+}
+function screenSpell(){
+  if(!spell) newSpell();
+  const slots=spell.word.split("").map((_,i)=>{
+    const p=spell.picked[i];
+    return `<button class="spell-slot ${p?"filled":""}" data-act="spellUnpick" data-slot="${i}">${p?esc(p.ch.toUpperCase()):""}</button>`;
+  }).join("");
+  const bank=spell.letters.map((l,i)=>{
+    const used=spell.picked.some(p=>p.id===l.id);
+    return `<button class="spell-letter ${used?"used":""}" data-act="spellPick" data-lid="${esc(l.id)}" ${used||spell.done?"disabled":""}>${esc(l.ch)}</button>`;
+  }).join("");
+  const prog = spell.picked.length + "/" + spell.word.length;
+  return `
+    <div class="page-head"><button class="back" data-act="games">←</button><h2>تهجئة الكلمة</h2><span class="tag">${prog}</span></div>
+    <div class="banner">اضغط على الحروف المبعثرة بالترتيب لتكوين الكلمة الإنكليزية الصحيحة.</div>
+    <div class="card" style="margin:0 16px 12px;text-align:center">
+      <div class="hint" style="margin:0 0 6px">المعنى بالعربية</div>
+      <div style="font-size:28px;font-weight:800;color:var(--teal);margin-bottom:6px">${esc(spell.ar)}</div>
+      ${spell.hint?`<div class="hint" style="margin:0">English: ${esc(spell.hint)}</div>`:""}
+      <button class="btn ghost sm" style="margin-top:10px" data-act="speakWord" data-w="${esc(spell.word)}">🔊 اسمع الكلمة</button>
+    </div>
+    <div class="card" style="margin:0 16px 12px">
+      <div class="spell-slots" id="spellSlots">${slots}</div>
+      <div id="spellMsg" class="hint" style="text-align:center;min-height:22px;margin-top:10px">${spell.done?'<span style="color:var(--green);font-weight:800">✅ أحسنت! الكلمة صحيحة</span>':(spell.wrong?'<span style="color:var(--red);font-weight:700">حاول مرة أخرى</span>':'')}</div>
+    </div>
+    <div class="spell-bank" id="spellBank">${bank}</div>
+    <div style="padding:0 16px 18px;display:flex;gap:8px">
+      <button class="btn ghost" style="flex:1" data-act="spellClear">مسح</button>
+      <button class="btn primary" style="flex:1" data-act="spellNext">${spell.done?"كلمة التالية ←":"تخطي"}</button>
+    </div>`;
+}
+function bindSpell(){
+  // clicks handled by global delegate
+}
+function spellPick(id){
+  if(!spell||spell.done) return;
+  const l=spell.letters.find(x=>x.id===id);
+  if(!l || spell.picked.some(p=>p.id===id)) return;
+  spell.picked.push(l);
+  spell.wrong=false;
+  const attempt=spell.picked.map(p=>p.ch).join("");
+  if(attempt.length===spell.word.length){
+    if(attempt===spell.word){
+      spell.done=true;
+      me.xp=(me.xp||0)+5; saveLocal(); renderHeader();
+      try{updateDoc(doc(db,"students",me.id),{xp:me.xp});}catch(e){}
+      toast("✅ صحيح! +5 XP");
+      speak(spell.word);
+    } else {
+      spell.wrong=true;
+    }
+  }
+  renderScreen();
+}
+function spellUnpick(slot){
+  if(!spell||spell.done) return;
+  if(slot<0 || slot>=spell.picked.length) return;
+  spell.picked.splice(slot,1);
+  spell.wrong=false;
+  renderScreen();
+}
+
+/* ======================= نطق ======================= */
+function ttsRate(){ const r=+(config.ttsRate||0.85); return Math.min(1.4, Math.max(0.5, r||0.85)); }
+function ttsVoice(){
+  const voices=speechSynthesis?.getVoices?.()||[];
+  const want=(config.ttsVoice||"").toLowerCase();
+  if(want){
+    const exact=voices.find(v=>v.name.toLowerCase()===want);
+    if(exact) return exact;
+    const partial=voices.find(v=>v.name.toLowerCase().includes(want));
+    if(partial) return partial;
+  }
+  return voices.find(v=>/^en-GB/i.test(v.lang))
+      || voices.find(v=>/^en/i.test(v.lang))
+      || voices[0] || null;
+}
 function speak(word){
   if(!window.speechSynthesis||!word) return;
   speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(word);
-  u.lang="en-GB"; u.rate=.82;
+  const u=new SpeechSynthesisUtterance(String(word));
+  const v=ttsVoice(); if(v) u.voice=v;
+  u.lang=(v&&v.lang)||config.ttsLang||"en-GB";
+  u.rate=ttsRate();
   speechSynthesis.speak(u);
+}
+function speakStop(){ try{ speechSynthesis?.cancel(); }catch(e){} }
+function speakText(text){
+  if(!window.speechSynthesis||!text) return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(String(text));
+  const v=ttsVoice(); if(v) u.voice=v;
+  u.lang=(v&&v.lang)||config.ttsLang||"en-GB";
+  u.rate=ttsRate();
+  speechSynthesis.speak(u);
+  return u;
 }
 
 init();

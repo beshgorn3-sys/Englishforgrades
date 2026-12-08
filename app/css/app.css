@@ -136,9 +136,28 @@ a{color:var(--teal);text-decoration:none}
 .flash .blur{filter:blur(9px);user-select:none;cursor:pointer}
 .deck-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
 .memory-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 16px}
-.mem{aspect-ratio:1;background:linear-gradient(135deg,#0f766e,#14b8a6);color:transparent;border:0;border-radius:12px;font-size:11px;font-weight:800;display:grid;place-items:center;padding:5px;word-break:break-word;transition:.2s}
-.mem.open{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.memory-grid.m24{grid-template-columns:repeat(4,1fr)}
+.mem{aspect-ratio:1;background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border:0;border-radius:12px;font-size:12px;font-weight:800;display:grid;place-items:center;padding:6px;word-break:break-word;transition:.2s;position:relative;overflow:hidden}
+.mem-num{font-size:18px;font-weight:900;opacity:.95}
+.mem-face{display:none;text-align:center;line-height:1.35;width:100%}
+.mem-kind{display:block;font-size:9px;opacity:.7;margin-bottom:4px;font-weight:900;letter-spacing:.5px}
+.mem-txt{display:block;font-size:11px;font-weight:800}
+.mem.open{background:#fff;color:var(--ink);border:1px solid #bfe3dc;box-shadow:0 6px 16px rgba(15,118,110,.12)}
+.mem.open .mem-num{display:none}
+.mem.open .mem-face{display:block}
 .mem.matched{background:var(--green-l);color:var(--green);border:1px solid #b7e4cb}
+.mem.matched .mem-num{display:none}
+.mem.matched .mem-face{display:block}
+
+/* spelling */
+.spell-slots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;direction:ltr;min-height:52px}
+.spell-slot{width:42px;height:48px;border-radius:10px;border:2px dashed #bfd5d8;background:#f7fbfb;font-size:20px;font-weight:900;color:var(--teal);display:grid;place-items:center}
+.spell-slot.filled{border-style:solid;background:#fff}
+.spell-bank{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 16px 10px;direction:ltr}
+.spell-letter{min-width:44px;height:48px;padding:0 10px;border-radius:10px;border:1px solid #cfe3df;background:#fff;font-size:20px;font-weight:900;color:#173b45;box-shadow:0 4px 10px rgba(12,35,45,.05)}
+.spell-letter.used{opacity:.28}
+.spell-letter:active{transform:translateY(1px)}
+@media (max-width:420px){.mem-txt{font-size:10px}.spell-slot,.spell-letter{width:40px;min-width:40px;height:46px;font-size:18px}}
 
 /* quiz overlay */
 #quiz{position:fixed;inset:0;z-index:120;background:#f3f7f9;display:none;flex-direction:column}

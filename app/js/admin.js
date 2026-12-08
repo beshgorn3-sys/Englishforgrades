@@ -202,6 +202,26 @@ function viewControl(){
         <textarea class="input" id="maintMsg" rows="3">${esc(s.maintenanceMsg||"")}</textarea>
         <button class="btn primary sm" style="margin-top:9px" id="saveMaint">حفظ</button>
       </div></div>
+    </div>
+    <div class="grid cards-2" style="margin-top:14px">
+      <div class="card"><div class="pad"><h3>إعدادات الصوت (النطق)</h3>
+        <p class="tiny muted" style="margin-top:-4px">يتحكم هذا بالإعداد الافتراضي لنطق الكلمات وقراءة النص للطلاب (يمكن للمتصفح أن يختلف حسب الجهاز).</p>
+        <div class="field"><label>الصوت المفضل</label>
+          <select class="select" id="ttsVoice"><option value="">تلقائي (أفضل صوت إنكليزي)</option></select>
+        </div>
+        <div class="field"><label>سرعة القراءة: <b id="ttsRateVal">${esc(String(s.ttsRate||0.85))}</b></label>
+          <input type="range" id="ttsRate" min="0.5" max="1.3" step="0.05" value="${esc(String(s.ttsRate||0.85))}" style="width:100%">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary sm" id="saveTts">حفظ إعدادات الصوت</button>
+          <button class="btn ghost sm" id="testTts">🔊 تجربة</button>
+        </div>
+        <div class="hint" id="ttsHint">سيتم تطبيق الإعداد عند الطلاب عند فتح التطبيق/تحديثه.</div>
+      </div></div>
+      <div class="card"><div class="pad"><h3>معاينة النطق</h3>
+        <div class="field"><label>نص التجربة</label><input class="input" id="ttsSample" value="Education is not only about school." style="direction:ltr"></div>
+        <div class="hint">ملاحظة: الأصوات المتاحة تعتمد على جهاز الطالب/المتصفح. الإعداد هنا يحفظ الاسم/السرعة المفضلة.</div>
+      </div></div>
     </div>`;
 }
 function swRow(id,title,desc,on){ return `<div class="switch-row"><div><div class="t">${title}</div><div class="d">${desc}</div></div>
@@ -425,6 +445,40 @@ function bindControl(){
   $("#saveCode").onclick=()=>{ const v=$("#codeVal").value.trim(); if(v.length<4) return toast("الرمز قصير"); patchCfg({accessCode:v}); toast("تم تحديث الرمز"); };
   $("#saveAnnounce").onclick=()=>{ patchCfg({announcement:$("#announce").value.trim()}); toast("تم الحفظ"); };
   $("#saveMaint").onclick=()=>{ patchCfg({maintenanceMsg:$("#maintMsg").value.trim()}); toast("تم الحفظ"); };
+
+  // TTS
+  const voiceSel=$("#ttsVoice"), rateEl=$("#ttsRate"), rateVal=$("#ttsRateVal");
+  function fillVoices(){
+    if(!voiceSel || !window.speechSynthesis) return;
+    const voices=speechSynthesis.getVoices()||[];
+    const wanted=state.settings.ttsVoice||"";
+    const en=voices.filter(v=>/^en/i.test(v.lang));
+    const rest=voices.filter(v=>!/^en/i.test(v.lang));
+    const opts=[`<option value="">تلقائي (أفضل صوت إنكليزي)</option>`]
+      .concat(en.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`))
+      .concat(rest.length?['<option disabled>──────────</option>']:[].concat([]))
+      .concat(rest.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`));
+    voiceSel.innerHTML=opts.join("");
+    if(wanted) voiceSel.value=wanted;
+  }
+  fillVoices();
+  if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=fillVoices; }
+  if(rateEl) rateEl.oninput=()=>{ if(rateVal) rateVal.textContent=(+rateEl.value).toFixed(2).replace(/\.00$/,".0").replace(/0$/,""); };
+  $("#saveTts") && ($("#saveTts").onclick=async()=>{
+    await patchCfg({ttsVoice: voiceSel?voiceSel.value:"", ttsRate: rateEl?+rateEl.value:0.85, ttsLang:"en-GB"});
+    toast("تم حفظ إعدادات الصوت");
+  });
+  $("#testTts") && ($("#testTts").onclick=()=>{
+    if(!window.speechSynthesis) return toast("المتصفح لا يدعم النطق");
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance($("#ttsSample")?.value || "Hello");
+    const voices=speechSynthesis.getVoices()||[];
+    const v=voices.find(x=>x.name===(voiceSel?voiceSel.value:"")) || voices.find(x=>/^en-GB/i.test(x.lang)) || voices.find(x=>/^en/i.test(x.lang));
+    if(v) u.voice=v;
+    u.lang=(v&&v.lang)||"en-GB";
+    u.rate=rateEl?+rateEl.value:0.85;
+    speechSynthesis.speak(u);
+  });
 }
 
 function bindAds(){
