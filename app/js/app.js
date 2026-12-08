@@ -2,7 +2,7 @@ import {
   auth, db, doc, getDoc, getDocs, setDoc, updateDoc, collection, orderBy, limit,
   serverTimestamp, studentSignIn, signOut, getConfig
 } from "./firebase.js";
-import { UNITS, READINGS, VOCAB_SEED, QUESTIONS_SEED, GAMES, DEFAULT_CONFIG } from "./data.js";
+import { UNITS, READINGS, READINGS_AR, VOCAB_SEED, QUESTIONS_SEED, GAMES, DEFAULT_CONFIG } from "./data.js";
 
 /* ======================= أدوات ======================= */
 const $ = s => document.querySelector(s);
@@ -242,21 +242,30 @@ function screenUnit(){
 }
 
 /* ======================= قراءة ======================= */
+let showAr=false;
 function screenReading(){
   const u=UNITS.find(x=>x.n===cur.unit);
   const text=READINGS[cur.unit]||"النص غير متوفر بعد.";
+  const ar=READINGS_AR[cur.unit]||READINGS_AR[String(cur.unit)]||"الترجمة العربية لهذا النص ستُضاف قريباً.";
   return `
     <div class="page-head"><button class="back" data-act="openUnit" data-u="${cur.unit}">←</button><h2>${esc(u.title)}</h2></div>
-    <div class="banner">💡 اضغط على أي كلمة إنكليزية لترى ترجمتها العربية ومعناها/مرادفها بالإنكليزية، ثم استمع لنطقها.</div>
+    <div class="banner">💡 اضغط على أي كلمة إنكليزية لتظهر نافذة: نطق الكلمة 🔊 + ترجمتها بالعربية + مرادف إنكليزي قصير.</div>
     <div class="card" style="margin:0 16px 10px">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button class="btn primary sm" data-act="readAll">🔊 اقرأ النص كاملاً</button>
+        <button class="btn primary sm" data-act="readAll">🔊 استمع للنص كاملاً</button>
         <button class="btn ghost sm" data-act="stopRead">⏹ إيقاف</button>
+        <button class="btn ${showAr?"primary":"ghost"} sm" data-act="toggleAr">${showAr?"إخفاء الترجمة":"🌐 ترجمة النص للعربية"}</button>
         <span class="hint" style="margin:0">السرعة: ${esc(String(ttsRate()))}x</span>
       </div>
     </div>
-    <div class="reader"><div class="reader-card" id="readerText"><div class="rd-title">${esc(u.title)}</div><p>${esc(text)}</p></div></div>
-    <div style="padding:0 16px 18px"><button class="btn primary block" data-act="doneReading" data-u="${cur.unit}">✅ أكملت القراءة +10 XP</button></div>`;
+    <div class="reader">
+      <div class="reader-card" id="readerText"><div class="rd-title">${esc(u.title)}</div><p>${esc(text)}</p></div>
+      ${showAr?`<div class="card" id="readerAr" style="margin-top:10px;border:1px solid #cfe7df;background:#f6fcfa"><div style="font-weight:900;color:var(--teal);margin-bottom:8px">الترجمة العربية</div><div style="line-height:2;font-size:15px;white-space:pre-wrap">${esc(ar)}</div></div>`:""}
+    </div>
+    <div style="padding:0 16px 18px;display:grid;gap:10px">
+      <button class="btn amber block" data-act="startReadingQuiz" data-u="${cur.unit}">📝 اختبار النص (${+(config.readingQuestionsCount||10)} أسئلة)</button>
+      <button class="btn primary block" data-act="doneReading" data-u="${cur.unit}">✅ أكملت القراءة +10 XP</button>
+    </div>`;
 }
 
 const WORD_RE=/[A-Za-z][A-Za-z'’-]*/g;
@@ -289,7 +298,7 @@ function shortSynonyms(entry){
   for(const s of src){
     const clean=String(s||"").trim(); if(!clean) continue;
     const words=clean.split(/\s+/).filter(Boolean);
-    if(total + words.length > 4) continue;
+    if(total + words.length > 5) continue;
     out.push(clean); total += words.length;
     if(out.length>=3) break;
   }
@@ -309,7 +318,7 @@ function openWord(el,cb){
   $("#pwAr").textContent=entry?entry.ar:"هذه الكلمة ستُضاف للقاموس قريباً.";
   const syns=shortSynonyms(entry);
   const enMeaning=entry?(entry.en||syns.join(" · ")||""):"";
-  $("#pwSyn").innerHTML=enMeaning?`<b>English meaning:</b> ${esc(enMeaning)}`:"";
+  $("#pwSyn").innerHTML=enMeaning?`<b>English synonym:</b> ${esc(enMeaning)}`:(entry?"":"<span class='muted'>لا يوجد مرادف محفوظ بعد</span>");
   $("#pwEx").textContent=entry&&entry.ex?entry.ex:"";
   $("#pwSpeak").onclick=()=>speak(entry?entry.word:el.dataset.w);
   const saved=(me.glossary||[]).includes(entry?entry.word:el.dataset.w);
@@ -510,13 +519,18 @@ function startQuiz(unit,opts={}){
   if(opts.skill) pool=pool.filter(q=>q.skill===opts.skill);
   if(pool.length<3) pool=questionsAll.filter(q=>!unit||q.unit===unit);
   if(!pool.length){ toast("لا توجد أسئلة كافية بعد"); return; }
+  const count = +(opts.count || (opts.skill==="reading" ? (config.readingQuestionsCount||10) : 10));
   quiz={
-    items:shuffle(pool).slice(0,opts.count||10), idx:0, score:0, correct:0,
-    unit:unit||null, mode:opts.mode||"normal", answered:false,
-    seconds:opts.mode==="speed"?180:0, timer:null
+    items:shuffle(pool).slice(0,count), idx:0, score:0, correct:0,
+    unit:unit||null, mode:opts.mode||"normal", skill:opts.skill||null, answered:false,
+    seconds:opts.mode==="speed"?180:0, timer:null, showAr:false
   };
   $("#quiz").classList.add("on");
-  $("#qTitle").textContent=opts.mode==="speed"?"⚡ التحدي السريع":opts.skill?"تدريب القواعد":"🏆 تحدي الوحدة";
+  const title = opts.mode==="speed" ? "⚡ التحدي السريع"
+    : opts.skill==="reading" ? "📝 اختبار النص"
+    : opts.skill==="grammar" ? "تدريب القواعد"
+    : "🏆 تحدي الوحدة";
+  $("#qTitle").textContent=title;
   renderQ();
   if(quiz.seconds){
     quiz.timer=setInterval(()=>{
@@ -527,15 +541,39 @@ function startQuiz(unit,opts={}){
     $("#qTimer").textContent="⏱ 3:00";
   }
 }
+function qOptAr(q,o,i){
+  if(q.optionsAr && q.optionsAr[i]) return q.optionsAr[i];
+  if(q.type==="true_false"){
+    const n=norm(o);
+    if(n==="true") return "صح";
+    if(n==="false") return "خطأ";
+  }
+  return "";
+}
 function renderQ(){
   const q=quiz.items[quiz.idx];
   quiz.answered=false;
   $("#qCount").textContent=`السؤال ${quiz.idx+1} من ${quiz.items.length} · ${q.difficulty||"medium"}`;
   const isChoice=q.type==="mcq"||q.type==="true_false";
+  const showAr=!!quiz.showAr;
   $("#qBody").innerHTML=`
-    <div class="card"><div class="qtext">${esc(q.text)}</div>
-      ${isChoice?`<div>${(q.options||[]).map((o,i)=>`<button class="opt" data-act="answer" data-o="${esc(o)}">
-          <span class="k">${i+1}</span>${esc(o)}</button>`).join("")}</div>`
+    <div class="card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="btn ghost sm" data-act="qSpeak">🔊 نطق السؤال</button>
+        <button class="btn ${showAr?"primary":"ghost"} sm" data-act="qToggleAr">${showAr?"إخفاء الترجمة":"🌐 ترجمة عربية"}</button>
+      </div>
+      <div class="qtext">${esc(q.text)}</div>
+      ${showAr && q.textAr ? `<div class="hint" style="margin:8px 0 0;line-height:1.9;color:#1f5d56"><b>الترجمة:</b> ${esc(q.textAr)}</div>` : ""}
+      ${isChoice?`<div style="margin-top:10px">${(q.options||[]).map((o,i)=>{
+          const ar=qOptAr(q,o,i);
+          return `<button class="opt" data-act="answer" data-o="${esc(o)}">
+          <span class="k">${i+1}</span>
+          <span style="flex:1;text-align:right">
+            <div>${esc(o)}</div>
+            ${showAr && ar ? `<div style="font-size:12px;color:#567; margin-top:4px">${esc(ar)}</div>`:""}
+          </span>
+          <span class="btn ghost sm" data-act="qSpeakOpt" data-o="${esc(o)}" style="padding:4px 8px;min-width:auto">🔊</span>
+        </button>`;}).join("")}</div>`
         :`<input class="input" id="qInput" placeholder="اكتب إجابتك…" ${q.type==="essay"?'style="height:110px"':""}>`}
     </div>`;
   $("#qFoot").innerHTML=isChoice
@@ -622,6 +660,8 @@ document.addEventListener("click",e=>{
     startQuiz:()=>startQuiz(u,{count:10}),
     readAll:()=>{ const txt=$("#readerText p")?.textContent||READINGS[cur.unit]||""; speakText(txt); },
     stopRead:()=>speakStop(),
+    toggleAr:()=>{ showAr=!showAr; renderScreen(); },
+    startReadingQuiz:()=>startQuiz(u,{count:+(config.readingQuestionsCount||10), skill:"reading"}),
     doneReading:async()=>{ speakStop(); await complete(u,"reading",100); go("unit",u); },
     doneListen:async()=>{ await complete(u,"listen",100); go("unit",u); },
     doneVocab:async()=>{ await complete(u,"vocab",100); go("unit",u); },
@@ -643,11 +683,14 @@ document.addEventListener("click",e=>{
       if(g==="boss") startQuiz(cur.unit,{count:10});
       if(g==="spell") go("spell");
     },
+    qSpeak:()=>{ if(quiz&&quiz.items[quiz.idx]) speak(quiz.items[quiz.idx].text); },
+    qSpeakOpt:()=>speak(t.dataset.o),
+    qToggleAr:()=>{ if(quiz){ quiz.showAr=!quiz.showAr; renderQ(); } },
     answer:()=>answer(t.dataset.o),
     checkAnswer:()=>answer($("#qInput")?$("#qInput").value:""),
     nextQ:()=>nextQ(),
     quizClose:()=>closeQuiz(),
-    againQuiz:()=>{ const unit=quiz.unit,mode=quiz.mode; closeQuiz(); startQuiz(unit,{mode,count:10}); },
+    againQuiz:()=>{ const unit=quiz?.unit,mode=quiz?.mode,skill=quiz?.skill; closeQuiz(); startQuiz(unit,{mode,skill,count:+(config.readingQuestionsCount||10)}); },
     logout:async()=>{
       try{ await signOut(auth); }catch(e){}
       localStorage.removeItem("emar_me_v1"); location.reload();

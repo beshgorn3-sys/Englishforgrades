@@ -218,9 +218,16 @@ function viewControl(){
         </div>
         <div class="hint" id="ttsHint">سيتم تطبيق الإعداد عند الطلاب عند فتح التطبيق/تحديثه.</div>
       </div></div>
-      <div class="card"><div class="pad"><h3>معاينة النطق</h3>
+      <div class="card"><div class="pad"><h3>إعدادات اختبار القراءة</h3>
+        <div class="field"><label>عدد أسئلة اختبار النص للطالب</label>
+          <input class="input" id="readingQCount" type="number" min="5" max="50" value="${esc(String(s.readingQuestionsCount||10))}">
+        </div>
+        <div class="hint">يظهر هذا العدد عند ضغط الطالب على «اختبار النص» (من بنك أسئلة القراءة للوحدة).</div>
+        <button class="btn primary sm" id="saveReadingQCount">حفظ</button>
+        <hr style="border:none;border-top:1px solid #e6ecef;margin:14px 0">
+        <h3 style="margin:0 0 8px">معاينة النطق</h3>
         <div class="field"><label>نص التجربة</label><input class="input" id="ttsSample" value="Education is not only about school." style="direction:ltr"></div>
-        <div class="hint">ملاحظة: الأصوات المتاحة تعتمد على جهاز الطالب/المتصفح. الإعداد هنا يحفظ الاسم/السرعة المفضلة.</div>
+        <div class="hint">ملاحظة: الأصوات المتاحة تعتمد على جهاز الطالب/المتصفح.</div>
       </div></div>
     </div>`;
 }
@@ -468,6 +475,11 @@ function bindControl(){
     await patchCfg({ttsVoice: voiceSel?voiceSel.value:"", ttsRate: rateEl?+rateEl.value:0.85, ttsLang:"en-GB"});
     toast("تم حفظ إعدادات الصوت");
   });
+  $("#saveReadingQCount") && ($("#saveReadingQCount").onclick=async()=>{
+    const n=Math.max(5, Math.min(50, Number($("#readingQCount").value)||10));
+    await patchCfg({readingQuestionsCount:n});
+    toast("تم حفظ عدد الأسئلة");
+  });
   $("#testTts") && ($("#testTts").onclick=()=>{
     if(!window.speechSynthesis) return toast("المتصفح لا يدعم النطق");
     speechSynthesis.cancel();
@@ -589,14 +601,15 @@ function bindQuestions(){
   $("#qExport").onclick=()=>{ download("emar_questions_"+Date.now()+".json",JSON.stringify(state.questions,null,2),"application/json"); toast("تم التصدير"); };
   $("#qImport").onclick=()=>importJSON(arr=>{
     const items=arr.map(q=>({id:uid("q"),unit:Number(q.unit)||1,lesson:q.lesson||"",skill:q.skill||"reading",
-      type:q.type||"mcq",difficulty:q.difficulty||"medium",text:q.text||q.question||"",options:q.options||[],
+      type:q.type||"mcq",difficulty:q.difficulty||"medium",text:q.text||q.question||"",textAr:q.textAr||q.questionAr||"",
+      options:q.options||[],optionsAr:q.optionsAr||[],
       answer:q.answer||"",explanation:q.explanation||"",points:q.points||2})).filter(q=>q.text);
     bulkWrite("questions",items);
     state.questions.push(...items); render(); toast("تم استيراد "+items.length+" سؤالاً");
   });
 }
 function questionForm(q){
-  const isEdit=!!q; const d=q||{unit:1,lesson:"",skill:"reading",type:"mcq",difficulty:"medium",text:"",options:[],answer:"",explanation:"",points:2};
+  const isEdit=!!q; const d=q||{unit:1,lesson:"",skill:"reading",type:"mcq",difficulty:"medium",text:"",textAr:"",options:[],optionsAr:[],answer:"",explanation:"",points:2};
   const r=openModal({title:isEdit?"تعديل سؤال":"سؤال جديد",wide:true,body:`
     <div class="form-grid">
       <div class="field"><label>الوحدة</label><select class="select" id="fUnit">${UNITS.map(u=>`<option value="${u.n}" ${d.unit==u.n?"selected":""}>${u.n}. ${esc(u.title)}</option>`).join("")}</select></div>
@@ -605,15 +618,19 @@ function questionForm(q){
       <div class="field"><label>النوع</label><select class="select" id="fType">${Object.entries(QTYPES).map(([k,v])=>`<option value="${k}" ${d.type===k?"selected":""}>${v}</option>`).join("")}</select></div>
       <div class="field"><label>الصعوبة</label><select class="select" id="fDiff">${Object.entries(DIFFS).map(([k,v])=>`<option value="${k}" ${d.difficulty===k?"selected":""}>${v}</option>`).join("")}</select></div>
       <div class="field"><label>الدرجة</label><input class="input" type="number" id="fPoints" value="${d.points||2}"></div>
-      <div class="field full"><label>نص السؤال</label><textarea class="input" id="fText" rows="2">${esc(d.text)}</textarea></div>
+      <div class="field full"><label>نص السؤال (إنكليزي)</label><textarea class="input" id="fText" rows="2">${esc(d.text)}</textarea></div>
+      <div class="field full"><label>ترجمة السؤال (عربي) — اختيارية</label><textarea class="input" id="fTextAr" rows="2">${esc(d.textAr||"")}</textarea></div>
       <div class="field full"><label>الخيارات (سطر لكل خيار)</label><textarea class="input" id="fOptions" rows="4">${esc((d.options||[]).join("\n"))}</textarea></div>
-      <div class="field full"><label>الإجابة</label><input class="input" id="fAnswer" value="${esc(d.answer)}"></div>
+      <div class="field full"><label>ترجمة الخيارات بالعربية (سطر لكل خيار، نفس الترتيب) — اختيارية</label><textarea class="input" id="fOptionsAr" rows="4">${esc((d.optionsAr||[]).join("\n"))}</textarea></div>
+      <div class="field full"><label>الإجابة الصحيحة</label><input class="input" id="fAnswer" value="${esc(d.answer)}"></div>
       <div class="field full"><label>الشرح</label><textarea class="input" id="fExpl" rows="2">${esc(d.explanation)}</textarea></div>
     </div>`,footer:`<button class="btn primary" id="fSave">حفظ</button><button class="btn ghost" data-close>إلغاء</button>`});
   r.querySelector("#fSave").onclick=async()=>{
     const o={id:d.id||uid("q"),unit:Number($("#fUnit").value),lesson:$("#fLesson").value.trim(),skill:$("#fSkill").value,
       type:$("#fType").value,difficulty:$("#fDiff").value,points:Number($("#fPoints").value)||2,
-      text:$("#fText").value.trim(),options:$("#fOptions").value.split("\n").map(x=>x.trim()).filter(Boolean),
+      text:$("#fText").value.trim(),textAr:$("#fTextAr").value.trim(),
+      options:$("#fOptions").value.split("\n").map(x=>x.trim()).filter(Boolean),
+      optionsAr:$("#fOptionsAr").value.split("\n").map(x=>x.trim()).filter(Boolean),
       answer:$("#fAnswer").value.trim(),explanation:$("#fExpl").value.trim()};
     if(!o.text) return toast("السؤال مطلوب");
     await put("questions",o.id,o);
