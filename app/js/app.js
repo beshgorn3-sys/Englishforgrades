@@ -2,7 +2,7 @@ import {
   auth, db, doc, getDoc, getDocs, setDoc, updateDoc, collection, orderBy, limit,
   serverTimestamp, studentSignIn, signOut, getConfig
 } from "./firebase.js";
-import { UNITS, READING_TEXTS, VOCAB_SEED, QUESTIONS_SEED, GAMES, DEFAULT_CONFIG } from "./data.js";
+import { UNITS, READING_TEXTS, VOCAB_SEED, QUESTIONS_SEED, GAMES, SENTENCES_GAME, DEFAULT_CONFIG } from "./data.js";
 
 /* ======================= أدوات ======================= */
 const $ = s => document.querySelector(s);
@@ -455,7 +455,7 @@ function screenGames(){
     <div style="padding:4px 16px">
       ${GAMES.map(g=>{
         const on=active[g.id]!==false;
-        const ico={cards:"🃏",memory:"🧠",speed:"⚡",boss:"👑",spell:"🔤"}[g.id]||"🎮";
+        const ico={cards:"🃏",memory:"🧠",speed:"⚡",boss:"👑",spell:"🔤",sentence:"🧩",listen:"🎧"}[g.id]||"🎮";
         return `<button class="act" data-act="playGame" data-g="${g.id}" ${on?"":"disabled style=opacity:.5"}>
           <div class="ico">${ico}</div>
           <div style="flex:1"><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></div><div>→</div></button>`;
@@ -693,6 +693,7 @@ function renderQ(){
     <div class="card">
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <button class="btn ghost sm" data-act="qSpeak">🔊 نطق السؤال</button>
+        ${q.listenWord?`<button class="btn primary sm" data-act="qSpeakWord">🎧 نطق الكلمة</button>`:""}
         <button class="btn ${showAr?"primary":"ghost"} sm" data-act="qToggleAr">${showAr?"إخفاء الترجمة":"🌐 ترجمة عربية"}</button>
       </div>
       <div class="qtext">${esc(q.text)}</div>
@@ -791,9 +792,9 @@ function startVocabQuiz(){
 }
 function startListenChoose(){
   const pool=shuffle(vocabAll.filter(v=>v.ar&&v.word&&/^[A-Za-z]/.test(v.word))).slice(0,10).map(v=>{
-    const wrong=shuffle(vocabAll.filter(x=>x.word&&x.word!==v.word)).slice(0,3).map(x=>x.word);
-    const opts=shuffle([v.word,...wrong]);
-    return {id:"lc_"+v.word,unit:v.unit||1,skill:"listening",type:"mcq",difficulty:"easy",text:`Listen and choose the word that means: ${v.ar}`,textAr:`استمع واختر الكلمة التي تعني: ${v.ar}`,options:opts,answer:v.word,points:1,listenWord:v.word};
+    const wrong=shuffle(vocabAll.filter(x=>x.ar&&x.ar!==v.ar)).slice(0,3).map(x=>x.ar);
+    const opts=shuffle([v.ar,...wrong]);
+    return {id:"lc_"+v.word,unit:v.unit||1,skill:"listening",type:"mcq",difficulty:"easy",text:`Listen to the word and choose the correct Arabic meaning.`,textAr:`استمع إلى الكلمة الإنكليزية ثم اختر الترجمة العربية الصحيحة.`,options:opts,answer:v.ar,points:1,listenWord:v.word};
   });
   if(pool.length<3){ toast("لا توجد مفردات كافية"); return; }
   startQuiz(null,{count:pool.length,mode:"listenChoose",pool});
@@ -810,19 +811,12 @@ function startBookmarkQuiz(){
   startQuiz(null,{count:pool.length,mode:"bookmarkQuiz",pool});
 }
 function startScrambleRound(){
-  const sentences=[
-    {en:"Education is the key to success",ar:"التعليم هو مفتاح النجاح"},
-    {en:"I learn from my mistakes",ar:"أتعلم من أخطائي"},
-    {en:"She reads a book every day",ar:"هي تقرأ كتاباً كل يوم"},
-    {en:"We must respect human rights",ar:"يجب أن نحترم حقوق الإنسان"},
-    {en:"The weather is very cold today",ar:"الطقس بارد جداً اليوم"},
-    {en:"He never gave up on his dream",ar:"لم يستسلم أبداً عن حلمه"},
-    {en:"Reading helps us learn new words",ar:"القراءة تساعدنا على تعلم كلمات جديدة"},
-    {en:"They worked hard to achieve success",ar:"عملوا بجد لتحقيق النجاح"}
+  const pool=(typeof SENTENCES_GAME!=="undefined"&&SENTENCES_GAME.length)?SENTENCES_GAME:[
+    {en:"Education is the key to success",ar:"التعليم هو مفتاح النجاح"}
   ];
-  const pick=sentences[Math.floor(Math.random()*sentences.length)];
-  const words=pick.en.split(/\s+/);
-  scramble={target:words,ar:pick.ar,picked:[],pool:shuffle(words.map((w,i)=>({w,i,id:i+"_"+Math.random().toString(36).slice(2,5)}))),done:false};
+  const pick=pool[Math.floor(Math.random()*pool.length)];
+  const words=String(pick.en).replace(/[.?!]$/,"").trim().split(/\s+/).slice(0,12);
+  scramble={target:words,ar:pick.ar||"",picked:[],pool:shuffle(words.map((w,i)=>({w,i,id:i+"_"+Math.random().toString(36).slice(2,5)}))),done:false,unit:pick.unit||null};
 }
 let scramble=null;
 function screenScramble(){
@@ -831,9 +825,9 @@ function screenScramble(){
   const ok=scramble.done && answer===scramble.target.join(" ");
   return `
     <div class="page-head"><button class="back" data-act="games">←</button><h2>🧩 رتب الجملة</h2></div>
-    <div class="card"><div class="hint">رتب الكلمات لتكوين الجملة الصحيحة.</div>
+    <div class="card"><div class="hint">رتب الكلمات الإنكليزية لتكوين الجملة الصحيحة حسب الترجمة العربية. (الجمل من الكتابين، بحد أقصى 12 كلمة)</div>
+      <div class="q-ar" style="margin:10px 0">🇸🇾 ${esc(scramble.ar||"")}</div>
       <div style="direction:ltr;text-align:left;font-weight:900;font-size:18px;margin:10px 0;min-height:32px">${esc(answer||"—")}</div>
-      <div class="hint" style="margin-bottom:10px">المعنى: ${esc(scramble.ar)}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         ${scramble.pool.map(x=>{
           const used=scramble.picked.some(p=>p.id===x.id);
@@ -843,6 +837,7 @@ function screenScramble(){
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn ghost sm" data-act="scrUndo">↩ تراجع</button>
         <button class="btn ghost sm" data-act="scrReset">🔄 إعادة</button>
+        <button class="btn ghost sm" data-act="scrSpeak">🔊 نطق</button>
         <button class="btn primary sm" data-act="scrCheck">تحقق</button>
         <button class="btn amber sm" data-act="scrNext">التالي</button>
       </div>
@@ -949,8 +944,11 @@ document.addEventListener("click",e=>{
       if(g==="speed") startQuiz(null,{count:10,mode:"speed"});
       if(g==="boss") startQuiz(cur.unit,{count:10});
       if(g==="spell") go("spell");
+      if(g==="sentence") go("scramble");
+      if(g==="listen") startListenChoose();
     },
     qSpeak:()=>{ if(quiz&&quiz.items[quiz.idx]) speak(quiz.items[quiz.idx].text); },
+    qSpeakWord:()=>{ if(quiz&&quiz.items[quiz.idx]?.listenWord) speak(quiz.items[quiz.idx].listenWord); },
     qSpeakOpt:()=>speak(t.dataset.o),
     qToggleAr:()=>{ if(quiz){ quiz.showAr=!quiz.showAr; renderQ(); } },
     answer:()=>answer(t.dataset.o),
@@ -976,6 +974,7 @@ document.addEventListener("click",e=>{
     scrUndo:()=>{ if(scramble){ scramble.picked.pop(); scramble.done=false; render(); } },
     scrReset:()=>{ if(scramble){ scramble.picked=[]; scramble.done=false; render(); } },
     scrCheck:()=>{ if(scramble){ scramble.done=true; const ok=scramble.picked.map(x=>x.w).join(" ")===scramble.target.join(" "); if(ok){ if(me){ me.xp=(me.xp||0)+5; addDailyXP(5); saveLocal(); syncStudent(); } toast("✅ ممتاز! +5 XP"); } render(); } },
+    scrSpeak:()=>{ if(scramble) speak((scramble.target||[]).join(" ")); },
     scrNext:()=>{ startScrambleRound(); render(); },
     speakWord:()=>speak(t.dataset.word),
     mcqOnly:()=>{ const pool=questionsAll.filter(q=>q.type==="mcq"); if(pool.length<3) return toast("لا توجد أسئلة كافية"); startQuiz(null,{count:10,mode:"mcq",pool:shuffle(pool).slice(0,10)}); },
