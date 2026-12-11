@@ -28,7 +28,10 @@ function saveLocal(){ try{ localStorage.setItem("emar_me_v1", JSON.stringify(me)
 const PREF_KEY="emar_pref_v1";
 function loadPref(){ try{ return JSON.parse(localStorage.getItem(PREF_KEY)||"{}"); }catch(e){ return {}; } }
 function savePref(p){ try{ localStorage.setItem(PREF_KEY, JSON.stringify(p)); }catch(e){} }
-let pref = Object.assign({dark:false,font:"md",dailyGoal:30,notes:{}}, loadPref());
+let pref = Object.assign({dark:false,font:"md",dailyGoal:30,notes:{},sound:true}, loadPref());
+if(pref.sound===undefined) pref.sound=true;
+// one-time migration for accidental sound-off saved by previous bug
+if(pref.sound===false && !pref._soundFixedV13){ pref.sound=true; pref._soundFixedV13=true; savePref(pref); }
 function applyPref(){
   document.body.classList.toggle("dark", !!pref.dark);
   document.body.dataset.font = pref.font||"md";
