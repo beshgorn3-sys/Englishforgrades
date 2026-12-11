@@ -990,6 +990,15 @@ document.addEventListener("click",e=>{
         const full=out.join("\n");
         try{ localStorage.setItem(key, full); }catch{}
         box.textContent=full;
+        // save for all students/devices
+        try{
+          curText.textAr = full;
+          await updateDoc(doc(db,"readingTexts",curText.id), { textAr: full, textArAuto:true, updatedAt: new Date().toISOString() });
+          toast("✅ تم حفظ ترجمة النص في قاعدة البيانات");
+        }catch(e){
+          try{ await setDoc(doc(db,"readingTexts",curText.id), { ...curText, textAr: full, textArAuto:true, updatedAt: new Date().toISOString() }, {merge:true}); toast("✅ تم حفظ ترجمة النص في قاعدة البيانات"); }
+          catch(e2){ console.warn("translate save failed", e2); }
+        }
       }catch(e){ box.textContent="تعذر ترجمة النص حالياً. تأكد من الاتصال بالإنترنت."; }
     },
     startTextQuiz:()=>startQuiz(cur.unit,{count:+(config.readingQuestionsCount||10), skill:"reading", textId:t.dataset.tid||null}),
