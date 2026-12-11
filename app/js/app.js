@@ -479,7 +479,7 @@ function screenGames(){
     <div style="padding:4px 16px">
       ${GAMES.map(g=>{
         const on=active[g.id]!==false;
-        const ico={cards:"🃏",memory:"🧠",speed:"⚡",boss:"👑",spell:"🔤",sentence:"🧩",listen:"🎧"}[g.id]||"🎮";
+        const ico={cards:"🃏",memory:"🧠",speed:"⚡",boss:"👑",spell:"🔤",sentence:"🧩",listen:"🎧",truefalse:"✅",vocabquiz:"📚",cloze:"✍️"}[g.id]||"🎮";
         return `<button class="act" data-act="playGame" data-g="${g.id}" ${on?"":"disabled style=opacity:.5"}>
           <div class="ico">${ico}</div>
           <div style="flex:1"><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></div><div>→</div></button>`;
@@ -684,6 +684,7 @@ function startQuiz(unit,opts={}){
     : opts.mode==="exam" ? "🧪 وضع الامتحان"
     : opts.mode==="listenChoose" ? "🎧 استمع واختر"
     : opts.mode==="bookmarkQuiz" ? "⭐ اختبار كلماتي"
+    : opts.mode==="cloze" ? "✍️ أكمل الفراغ"
     : opts.skill==="reading" ? "📝 اختبار النص"
     : opts.skill==="grammar" ? "تدريب القواعد"
     : "🏆 تحدي الوحدة";
@@ -834,6 +835,11 @@ function startBookmarkQuiz(){
   });
   startQuiz(null,{count:pool.length,mode:"bookmarkQuiz",pool});
 }
+function startClozeQuiz(){
+  const pool=shuffle(questionsAll.filter(q=>q.type==="mcq" && /^Complete:|^Choose the correct word:/i.test(String(q.text||"")))).slice(0,10);
+  if(pool.length<3){ toast("لا توجد أسئلة كافية"); return; }
+  startQuiz(null,{count:pool.length,mode:"cloze",pool,skill:"reading"});
+}
 function startScrambleRound(){
   const pool=(typeof SENTENCES_GAME!=="undefined"&&SENTENCES_GAME.length)?SENTENCES_GAME:[
     {en:"Education is the key to success",ar:"التعليم هو مفتاح النجاح"}
@@ -954,7 +960,7 @@ document.addEventListener("click",e=>{
     reveal:()=>{ deck.shown=true; renderScreen(); },
     cardPrev:()=>{ deck.i=(deck.i-1+deck.list.length)%deck.list.length; deck.shown=false; renderScreen(); },
     cardNext:()=>{ deck.i=(deck.i+1)%deck.list.length; deck.shown=false; renderScreen(); },
-    speakWord:()=>speak(t.dataset.w),
+    speakWord:()=>speak(t.dataset.w||t.dataset.word||t.dataset.text),
     memSize:()=>{ mem={...(mem||{}), size:+t.dataset.size||16}; renderScreen(); },
     memRestart:()=>{ mem={...(mem||{}), size:(mem&&mem.size)||16}; renderScreen(); },
     spellPick:()=>spellPick(t.dataset.lid),
@@ -970,6 +976,9 @@ document.addEventListener("click",e=>{
       if(g==="spell") go("spell");
       if(g==="sentence") go("scramble");
       if(g==="listen") startListenChoose();
+      if(g==="truefalse") startQuiz(null,{count:10,mode:"tf",skill:"reading"});
+      if(g==="vocabquiz") startVocabQuiz();
+      if(g==="cloze") startClozeQuiz();
     },
     qSpeak:()=>{ if(quiz&&quiz.items[quiz.idx]) speak(quiz.items[quiz.idx].text); },
     qSpeakWord:()=>{ if(quiz&&quiz.items[quiz.idx]?.listenWord) speak(quiz.items[quiz.idx].listenWord); },
@@ -1000,14 +1009,13 @@ document.addEventListener("click",e=>{
     scrCheck:()=>{ if(scramble){ scramble.done=true; const ok=scramble.picked.map(x=>x.w).join(" ")===scramble.target.join(" "); if(ok){ if(me){ me.xp=(me.xp||0)+5; addDailyXP(5); saveLocal(); syncStudent(); } toast("✅ ممتاز! +5 XP"); } render(); } },
     scrSpeak:()=>{ if(scramble) speak((scramble.target||[]).join(" ")); },
     scrNext:()=>{ startScrambleRound(); render(); },
-    speakWord:()=>speak(t.dataset.word),
     mcqOnly:()=>{ const pool=questionsAll.filter(q=>q.type==="mcq"); if(pool.length<3) return toast("لا توجد أسئلة كافية"); startQuiz(null,{count:10,mode:"mcq",pool:shuffle(pool).slice(0,10)}); },
     tfOnly:()=>{ const pool=questionsAll.filter(q=>q.type==="true_false"); if(pool.length<3) return toast("لا توجد أسئلة كافية"); startQuiz(null,{count:10,mode:"tf",pool:shuffle(pool).slice(0,10)}); },
     examMode:()=>startQuiz(null,{count:20,mode:"exam"}),
     listenChoose:()=>startListenChoose(),
     bookmarkQuiz:()=>startBookmarkQuiz(),
     clearMistakes:()=>{ if(!confirm("مسح قائمة الأخطاء؟")) return; me.wrongs=[]; saveLocal(); syncStudent(); render(); toast("تم المسح"); },
-    toggleSound:()=>{ setPref({sound: pref.sound===false ? true : false}); render(); toast(pref.sound===false?"تم إيقاف الصوت":"تم تفعيل الصوت"); },
+    toggleSound:()=>{ const on = !(pref.sound===false); setPref({sound: !on}); render(); toast(!on?"تم إيقاف الصوت":"تم تفعيل الصوت"); },
     logout:async()=>{
       try{ await signOut(auth); }catch(e){}
       localStorage.removeItem("emar_me_v1"); location.reload();
@@ -1116,30 +1124,61 @@ function ttsVoice(){
     if(partial) return partial;
   }
   return voices.find(v=>/^en-GB/i.test(v.lang))
+      || voices.find(v=>/^en[-_]/i.test(v.lang))
+      || voices.find(v=>/english/i.test(v.name)&&/gb|uk|brit/i.test(v.name))
       || voices.find(v=>/^en/i.test(v.lang))
       || voices[0] || null;
 }
-function speak(word){
+function ensureVoices(){
+  return new Promise(res=>{
+    if(!window.speechSynthesis) return res([]);
+    const v=speechSynthesis.getVoices(); if(v&&v.length) return res(v);
+    let done=false;
+    const finish=()=>{ if(done) return; done=true; res(speechSynthesis.getVoices()||[]); };
+    speechSynthesis.onvoiceschanged=finish;
+    setTimeout(finish, 800);
+  });
+}
+async function speak(word){
   if(pref.sound===false) return;
-  if(!window.speechSynthesis||!word) return;
-  speechSynthesis.cancel();
+  if(!window.speechSynthesis||!word){ toast("النطق غير مدعوم على هذا الجهاز"); return; }
+  try{ speechSynthesis.cancel(); }catch{}
+  await ensureVoices();
   const u=new SpeechSynthesisUtterance(String(word));
   const v=ttsVoice(); if(v) u.voice=v;
   u.lang=(v&&v.lang)||config.ttsLang||"en-GB";
   u.rate=ttsRate();
+  u.onerror=()=>{};
+  try{ speechSynthesis.resume(); }catch{}
   speechSynthesis.speak(u);
 }
 function speakStop(){ try{ speechSynthesis?.cancel(); }catch(e){} }
-function speakText(text){
+async function speakText(text){
   if(pref.sound===false) return;
-  if(!window.speechSynthesis||!text) return;
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(String(text));
-  const v=ttsVoice(); if(v) u.voice=v;
-  u.lang=(v&&v.lang)||config.ttsLang||"en-GB";
-  u.rate=ttsRate();
-  speechSynthesis.speak(u);
-  return u;
+  if(!window.speechSynthesis||!text){ toast("النطق غير مدعوم على هذا الجهاز"); return; }
+  try{ speechSynthesis.cancel(); }catch{}
+  await ensureVoices();
+  // chunk long text for mobile browsers
+  const parts=String(text).match(/[^.!?]+[.!?]?/g)||[String(text)];
+  const chunks=[];
+  let buf="";
+  for(const p of parts){
+    if((buf+" "+p).trim().length > 220){ if(buf) chunks.push(buf.trim()); buf=p; }
+    else buf=(buf+" "+p).trim();
+  }
+  if(buf) chunks.push(buf.trim());
+  let i=0;
+  const next=()=>{
+    if(i>=chunks.length) return;
+    const u=new SpeechSynthesisUtterance(chunks[i++]);
+    const v=ttsVoice(); if(v) u.voice=v;
+    u.lang=(v&&v.lang)||config.ttsLang||"en-GB";
+    u.rate=ttsRate();
+    u.onend=next; u.onerror=next;
+    speechSynthesis.speak(u);
+  };
+  try{ speechSynthesis.resume(); }catch{}
+  next();
 }
 
 init();
