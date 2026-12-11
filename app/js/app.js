@@ -370,6 +370,20 @@ function shortSynonyms(entry){
   }
   return out;
 }
+async function translateWordOnline(word){
+  const k="tr_"+norm(word);
+  try{ const cached=localStorage.getItem(k); if(cached) return cached; }catch{}
+  try{
+    const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(word)+"&langpair=en|ar");
+    const j=await r.json();
+    const tr=(j?.responseData?.translatedText||"").trim();
+    if(tr && !/MYMEMORY|INVALID|PLEASE SELECT/i.test(tr)){
+      try{ localStorage.setItem(k,tr); }catch{}
+      return tr;
+    }
+  }catch{}
+  return "";
+}
 function openWord(el,cb){
   wordEl=el; wordCb=cb;
   $$(".w.active").forEach(x=>x.classList.remove("active"));
@@ -379,15 +393,14 @@ function openWord(el,cb){
          || vocabAll.find(v=>norm(v.word)===key)
          || vocabAll.find(v=>norm(v.word).startsWith(key) || key.startsWith(norm(v.word)));
   $("#pwName").textContent=el.dataset.w;
-  $("#pwAr").textContent=entry?entry.ar:"(لا توجد ترجمة محفوظة بعد)";
+  $("#pwAr").textContent=entry?(entry.ar||"جارِ الترجمة..."):"جارِ الترجمة...";
   $("#pwIpa").textContent=entry&&entry.ipa?entry.ipa:"";
   const syns=shortSynonyms(entry);
   const enMeaning=entry?(entry.en||syns.join(" · ")||""):"";
-  $("#pwSyn").innerHTML=enMeaning?`<b>English synonym:</b> ${esc(enMeaning)}`:(entry?"":"<span class='muted'>لا يوجد مرادف محفوظ بعد</span>");
+  $("#pwSyn").innerHTML=enMeaning?`<b>English synonym:</b> ${esc(enMeaning)}`:"<span class='muted'>...</span>";
   $("#pwEx").innerHTML=entry&&entry.ex?`<b>Example:</b> ${esc(entry.ex)}`:"";
   const pop=$("#wordPop");
   pop.classList.add("show");
-  // position near word if possible
   const r=el.getBoundingClientRect();
   const top = Math.min(window.innerHeight - 260, r.bottom + 8);
   const left = Math.min(window.innerWidth - 340, Math.max(10, r.left));
@@ -397,6 +410,17 @@ function openWord(el,cb){
   $("#pwSpeak").onclick=()=>speak(el.dataset.w);
   const saveBtn=$("#pwSave");
   if(saveBtn){ saveBtn.onclick=()=>{ if(!me.glossary) me.glossary=[]; const w=el.dataset.w; if(!me.glossary.includes(w)) me.glossary.push(w); saveLocal(); syncStudent(); toast("تم حفظ الكلمة ⭐"); }; }
+  if(!entry || !entry.ar || !enMeaning){
+    translateWordOnline(el.dataset.w).then(tr=>{
+      if(!$("#wordPop").classList.contains("show") || $("#pwName").textContent!==el.dataset.w) return;
+      if(tr){
+        $("#pwAr").textContent = entry?.ar ? entry.ar : tr;
+        if(!enMeaning && $("#pwSyn")) $("#pwSyn").innerHTML = `<span class='muted'>ترجمة تلقائية</span>`;
+      } else if(!entry?.ar){
+        $("#pwAr").textContent = "(لا توجد ترجمة محفوظة بعد)";
+      }
+    });
+  }
 }
 function closeWord(){ $("#wordPop").classList.remove("show"); $$(".w.active").forEach(x=>x.classList.remove("active")); wordEl=null; }
 $("#pwClose").onclick=()=>{ closeWord(); };
