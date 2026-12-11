@@ -1129,21 +1129,17 @@ function ttsVoice(){
       || voices.find(v=>/^en/i.test(v.lang))
       || voices[0] || null;
 }
-function ensureVoices(){
-  return new Promise(res=>{
-    if(!window.speechSynthesis) return res([]);
-    const v=speechSynthesis.getVoices(); if(v&&v.length) return res(v);
-    let done=false;
-    const finish=()=>{ if(done) return; done=true; res(speechSynthesis.getVoices()||[]); };
-    speechSynthesis.onvoiceschanged=finish;
-    setTimeout(finish, 800);
-  });
+function loadVoices(){
+  try{ window.speechSynthesis?.getVoices?.(); }catch{}
 }
-async function speak(word){
+if(window.speechSynthesis){
+  try{ speechSynthesis.onvoiceschanged = ()=>{ try{ speechSynthesis.getVoices(); }catch{} }; }catch{}
+  loadVoices();
+}
+function speak(word){
   if(pref.sound===false) return;
   if(!window.speechSynthesis||!word){ toast("النطق غير مدعوم على هذا الجهاز"); return; }
   try{ speechSynthesis.cancel(); }catch{}
-  await ensureVoices();
   const u=new SpeechSynthesisUtterance(String(word));
   const v=ttsVoice(); if(v) u.voice=v;
   u.lang=(v&&v.lang)||config.ttsLang||"en-GB";
@@ -1153,18 +1149,17 @@ async function speak(word){
   speechSynthesis.speak(u);
 }
 function speakStop(){ try{ speechSynthesis?.cancel(); }catch(e){} }
-async function speakText(text){
+function speakText(text){
   if(pref.sound===false) return;
   if(!window.speechSynthesis||!text){ toast("النطق غير مدعوم على هذا الجهاز"); return; }
   try{ speechSynthesis.cancel(); }catch{}
-  await ensureVoices();
-  // chunk long text for mobile browsers
-  const parts=String(text).match(/[^.!?]+[.!?]?/g)||[String(text)];
+  const parts=String(text).match(/[^.!?\n]+[.!?]?/g)||[String(text)];
   const chunks=[];
   let buf="";
   for(const p of parts){
-    if((buf+" "+p).trim().length > 220){ if(buf) chunks.push(buf.trim()); buf=p; }
-    else buf=(buf+" "+p).trim();
+    const s=p.trim(); if(!s) continue;
+    if((buf+" "+s).trim().length > 220){ if(buf) chunks.push(buf.trim()); buf=s; }
+    else buf=(buf+" "+s).trim();
   }
   if(buf) chunks.push(buf.trim());
   let i=0;
@@ -1174,10 +1169,10 @@ async function speakText(text){
     const v=ttsVoice(); if(v) u.voice=v;
     u.lang=(v&&v.lang)||config.ttsLang||"en-GB";
     u.rate=ttsRate();
-    u.onend=next; u.onerror=next;
+    u.onend=next; u.onerror=()=>next();
+    try{ speechSynthesis.resume(); }catch{}
     speechSynthesis.speak(u);
   };
-  try{ speechSynthesis.resume(); }catch{}
   next();
 }
 
