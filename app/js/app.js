@@ -325,11 +325,13 @@ function renderReadingModal(){
         <button class="btn primary sm" data-act="rdListen">🔊 استمع للنص كاملاً</button>
         <button class="btn ghost sm" data-act="rdStop">⏹ إيقاف</button>
         <button class="btn ${rdShowAr?"primary":"ghost"} sm" data-act="rdToggleAr">${rdShowAr?"إخفاء الترجمة":"🌐 ترجمة النص للعربية"}</button>
+        <button class="btn ghost sm" data-act="rdAutoTranslate">✨ ترجمة تلقائية كاملة</button>
         <span class="hint" style="margin:0">السرعة: ${esc(String(ttsRate()))}x</span>
       </div>
     </div>
     <div class="reader-card" id="readerText"><div class="rd-title">${esc(curText.title||"")}</div><p>${esc(text)}</p></div>
-    ${rdShowAr?`<div class="card" id="readerAr" style="margin-top:10px;border:1px solid #cfe7df;background:#f6fcfa"><div style="font-weight:900;color:var(--teal);margin-bottom:8px">الترجمة العربية</div><div style="line-height:2;font-size:15px;white-space:pre-wrap">${esc(ar)}</div></div>`:""}`;
+    ${rdShowAr?`<div class="card" id="readerAr" style="margin-top:10px;border:1px solid #cfe7df;background:#f6fcfa"><div style="font-weight:900;color:var(--teal);margin-bottom:8px">الترجمة العربية</div><div style="line-height:2;font-size:15px;white-space:pre-wrap">${esc(ar)}</div></div>`:""}
+    <div class="card" id="readingAutoArBox" style="margin-top:10px;border:1px solid #cfe7df;background:#f6fcfa;display:none"><div style="font-weight:900;color:var(--teal);margin-bottom:8px">ترجمة تلقائية كاملة</div><div id="readingAutoAr" style="line-height:2;font-size:15px;white-space:pre-wrap"></div></div>`;
   $("#rdFoot").innerHTML = `
     <button class="btn amber" data-act="startTextQuiz" data-tid="${esc(curText.id)}">📝 اختبار هذا النص</button>
     <button class="btn primary" data-act="doneReading" data-u="${cur.unit}">✅ أكملت القراءة +10 XP</button>
@@ -955,6 +957,41 @@ document.addEventListener("click",e=>{
     rdListen:()=>{ if(curText) speakText(curText.text||""); },
     rdStop:()=>speakStop(),
     rdToggleAr:()=>{ rdShowAr=!rdShowAr; renderReadingModal(); bindTap($("#readerText p")); },
+    rdAutoTranslate:async()=>{
+      if(!curText) return;
+      const box=$("#readingAutoAr"); const wrap=$("#readingAutoArBox"); if(!box) return;
+      if(wrap) wrap.style.display="block"; box.textContent="جارِ ترجمة النص كاملاً...";
+      try{
+        const key="fulltr_"+curText.id;
+        const cached=localStorage.getItem(key);
+        if(cached){ box.textContent=cached; return; }
+        const paras=String(curText.text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
+        let out=[];
+        for(const p of paras){
+          const chunks=[];
+          if(p.length<=420) chunks.push(p);
+          else{
+            const sents=p.split(/(?<=[.!?])\s+/); let buf="";
+            for(const sent of sents){
+              if((buf+" "+sent).trim().length>420){ if(buf) chunks.push(buf.trim()); buf=sent; } else buf=(buf+" "+sent).trim();
+            }
+            if(buf) chunks.push(buf.trim());
+          }
+          for(const c of chunks){
+            try{
+              const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(c)+"&langpair=en|ar");
+              const j=await r.json();
+              const tr=(j?.responseData?.translatedText||"").trim();
+              out.push(tr && !/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(tr) ? tr : c);
+            }catch{ out.push(c); }
+          }
+          box.textContent=out.join("\n");
+        }
+        const full=out.join("\n");
+        try{ localStorage.setItem(key, full); }catch{}
+        box.textContent=full;
+      }catch(e){ box.textContent="تعذر ترجمة النص حالياً. تأكد من الاتصال بالإنترنت."; }
+    },
     startTextQuiz:()=>startQuiz(cur.unit,{count:+(config.readingQuestionsCount||10), skill:"reading", textId:t.dataset.tid||null}),
     startReadingQuiz:()=>startQuiz(u,{count:+(config.readingQuestionsCount||10), skill:"reading"}),
     doneReading:async()=>{ speakStop(); await complete(u,"reading",100); go("unit",u); },
