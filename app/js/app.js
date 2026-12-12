@@ -145,6 +145,7 @@ function boot(){
 function go(s,arg){
   if(cur.screen==="reading" && s!=="reading") speakStop();
   cur={screen:s,unit:arg||cur.unit};
+  try{ closeTabModal(); }catch{}
   $$("#tabbar .tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===s));
   renderHeader();
   renderScreen();
@@ -247,33 +248,43 @@ function screenUnit(){
   const u=UNITS.find(x=>x.n===cur.unit);
   const p=pct(u.n), q=prog(u.n);
   const acts=[
-    {k:"vocab",ico:"📖",t:"المفردات",d:"بطاقات + نطق + ترجمة",act:"openVocab",done:q.vocab},
-    {k:"reading",ico:"📄",t:"القراءة التفاعلية",d:"اضغط أي كلمة لترجمتها + استمع + ترجم",act:"openReading",done:q.reading},
-    {k:"listen",ico:"🎬",t:"الاستماع",d:"فيديو مرتبط بالموضوع",act:"openListen",done:q.listen},
-    {k:"grammar",ico:"🧩",t:"القواعد",d:"تدريبات وأسئلة قواعد",act:"openGrammar",done:q.grammar},
-    {k:"quiz",ico:"🏆",t:"تحدي الوحدة",d:"Boss Fight — 10 أسئلة",act:"startQuiz",done:q.quiz}
+    {k:"reading",ico:"📖",t:"قراءة النص",d:"نصوص الكتاب + ترجمة + نطق",act:"openReading",done:q.reading},
+    {k:"listen",ico:"🎧",t:"الاستماع",d:"فيديو/استماع وأسئلة",act:"openListen",done:q.listen},
+    {k:"vocab",ico:"🧩",t:"المفردات",d:"بطاقات ونطق ومعنى",act:"openVocab",done:q.vocab},
+    {k:"grammar",ico:"📐",t:"القواعد",d:"شرح وتدريبات القاعدة",act:"openGrammar",done:q.grammar},
+    {k:"quiz",ico:"📝",t:"الاختبار",d:"اختبار الوحدة",act:"startQuiz",done:q.quiz},
+    {k:"video",ico:"🎬",t:"الفيديو",d:"مشاهدة فيديو الدرس",act:"openListen",done:q.listen}
   ];
-  const doneCount = acts.filter(a=>a.done).length;
+  const doneCount = [q.reading,q.listen,q.vocab,q.grammar,q.quiz].filter(Boolean).length;
+  const total=5;
   return `
-    <div class="page-head"><button class="back" data-act="home">←</button><h2>${u.n}. ${esc(u.title)}</h2><span class="tag">${esc(u.module)}</span></div>
+    <div class="page-head"><button class="back" data-act="home">←</button><h2>الوحدة ${u.n}</h2><span class="tag">${esc(u.module)}</span></div>
+    <div class="lesson-title">${esc(u.title)}</div>
     <div class="tasks-progress-card">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px"><b>إنجاز مهام الوحدة</b><span class="tag" id="tasksProgressText">${doneCount} / ${acts.length}</span></div>
-      <div class="progress" style="margin-top:0"><div id="tasksProgressFill" style="width:${Math.round((doneCount/acts.length)*100)}%"></div></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px"><b>إنجاز مهام الدرس</b><span class="tag" id="tasksProgressText">${doneCount} / ${total}</span></div>
+      <div class="progress" style="margin-top:0"><div id="tasksProgressFill" style="width:${Math.round((doneCount/total)*100)}%"></div></div>
       <div style="margin-top:10px">
-        ${acts.map(a=>`<span class="task-chip ${a.done?'completed':''}">${a.done?'✅':'⬜'} ${esc(a.t)}</span>`).join("")}
+        ${[
+          {t:"القراءة",done:q.reading},{t:"الاستماع",done:q.listen},{t:"المفردات",done:q.vocab},{t:"القواعد",done:q.grammar},{t:"الاختبار",done:q.quiz}
+        ].map(a=>`<span class="task-chip ${a.done?'completed':''}">${a.done?'✅':'⬜'} ${esc(a.t)}</span>`).join("")}
       </div>
     </div>
-    <div class="ring" style="--p:${p}%"><span>${p}%</span></div>
-    <div class="hint" style="text-align:center;margin:0 0 8px">أكمل البطاقات لفتح النجوم والانتقال للوحدة التالية</div>
-    <div class="activity-list">
-      ${acts.map((a,i)=>`<button class="act" data-act="${a.act}" data-u="${u.n}">
-        <div class="ico">${a.ico}</div><div style="flex:1"><b>${a.t}</b><small>${a.d}</small></div>
-        <div class="check">${a.done?"✅":""}</div></button>`).join("")}
+
+    <div class="tabs" id="lessonTabs">
+      ${acts.map((a,i)=>`
+        <button class="tab-btn ${a.done?'done':''}" data-act="${a.act}" data-u="${u.n}">
+          <span class="icon">${a.ico}</span>
+          <span style="flex:1"><b>${a.t}</b><span class="tmeta">${esc(a.d)}</span></span>
+          <span>${a.done?'✅':'←'}</span>
+        </button>`).join("")}
     </div>
+
     <div class="card" style="margin:0 0 18px">
-      <div style="font-weight:900;margin-bottom:6px">📐 القاعدة (وضع ملء الشاشة)</div>
-      <div class="hint" style="margin:0 0 10px">افتح القاعدة في نافذة كبيرة لمراجعة شرح/أسئلة القواعد الخاصة بالوحدة.</div>
-      <button class="btn primary sm" data-act="openGrammarFs">فتح القاعدة ملء الشاشة</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button class="btn primary sm" data-act="openGrammarFs">📐 فتح القاعدة ملء الشاشة</button>
+        <button class="btn ghost sm" data-act="openReading" data-u="${u.n}">📖 فتح نصوص القراءة</button>
+        <span class="hint">نسبة إنجاز الوحدة: <b>${p}%</b></span>
+      </div>
     </div>`;
 }
 
@@ -970,9 +981,11 @@ document.addEventListener("click",e=>{
     games:()=>go("games"),
     openUnit:()=>{ speakStop(); go("unit",u); },
     openReading:()=>go("reading",u),
-    openVocab:()=>{ deck={list:[],i:0,shown:false}; go("vocab",u); },
-    openListen:()=>go("listen",u),
-    openGrammar:()=>startQuiz(u,{skill:"grammar",count:6}),
+    openVocab:()=>{cur.screen="unit"; if(acts.openVocab) return acts.openVocab(); openVocabModal();},
+    openReading:()=>{cur.screen="reading"; if(acts.openReading) return acts.openReading(); render();},
+    openListen:()=>{cur.screen="unit"; if(acts.openListen) return acts.openListen(); openListenModal();},
+    openGames:()=>{cur.screen="games"; render();},
+    openGrammar:()=>{ openGrammarFullscreen(); },
     startQuiz:()=>startQuiz(u,{count:10}),
     openText:()=>openReadingText(t.dataset.tid),
     rdClose:()=>closeReadingModal(),
@@ -1025,12 +1038,12 @@ document.addEventListener("click",e=>{
     },
     startTextQuiz:()=>startQuiz(cur.unit,{count:+(config.readingQuestionsCount||10), skill:"reading", textId:t.dataset.tid||null}),
     startReadingQuiz:()=>startQuiz(u,{count:+(config.readingQuestionsCount||10), skill:"reading"}),
-    doneReading:async()=>{ speakStop(); await complete(u,"reading",100); go("unit",u); },
-    doneListen:async()=>{ await complete(u,"listen",100); go("unit",u); },
-    doneVocab:async()=>{ await complete(u,"vocab",100); go("unit",u); },
-    reveal:()=>{ deck.shown=true; renderScreen(); },
-    cardPrev:()=>{ deck.i=(deck.i-1+deck.list.length)%deck.list.length; deck.shown=false; renderScreen(); },
-    cardNext:()=>{ deck.i=(deck.i+1)%deck.list.length; deck.shown=false; renderScreen(); },
+    doneReading:async()=>{ speakStop(); try{closeReadingModal();}catch{} await complete(u,"reading",100); go("unit",u); },
+    doneListen:async()=>{ await complete(u,"listen",100); try{closeTabModal();}catch{} go("unit",u); },
+    doneVocab:async()=>{ await complete(u,"vocab",100); try{closeTabModal();}catch{} go("unit",u); },
+    reveal:()=>{ deck.shown=true; if(tabModalOpen()) { openVocabModal(true); } else { renderScreen(); } },
+    cardPrev:()=>{ deck.i=(deck.i-1+deck.list.length)%deck.list.length; deck.shown=false; if(tabModalOpen()) { openVocabModal(true); } else { renderScreen(); } },
+    cardNext:()=>{ deck.i=(deck.i+1)%deck.list.length; deck.shown=false; if(tabModalOpen()) { openVocabModal(true); } else { renderScreen(); } },
     speakWord:()=>speak(t.dataset.w||t.dataset.word||t.dataset.text),
     memSize:()=>{ mem={...(mem||{}), size:+t.dataset.size||16}; renderScreen(); },
     memRestart:()=>{ mem={...(mem||{}), size:(mem&&mem.size)||16}; renderScreen(); },
@@ -1347,6 +1360,50 @@ function markNotificationsRead(){
   renderNotifications();
 }
 
+function openTabModal(title, meta, html){
+  const t=document.getElementById('tabModalTitle');
+  const m=document.getElementById('tabModalMeta');
+  const b=document.getElementById('tabModalBody');
+  if(t) t.textContent=title||'النشاط';
+  if(m) m.textContent=meta||'';
+  if(b) b.innerHTML=html||'';
+  document.getElementById('tabModalOverlay')?.classList.add('on');
+}
+window.closeTabModal=function(){
+  try{speakStop();}catch{}
+  document.getElementById('tabModalOverlay')?.classList.remove('on');
+};
+function tabModalOpen(){ return document.getElementById('tabModalOverlay')?.classList.contains('on'); }
+function renderTabModalContent(){
+  if(!tabModalOpen()) return false;
+  const t=document.getElementById('tabModalTitle')?.textContent||'';
+  if(t.includes('المفردات')){
+    openVocabModal(true); return true;
+  }
+  if(t.includes('الاستماع') || t.includes('الفيديو')){
+    openListenModal(true); return true;
+  }
+  return false;
+}
+function openVocabModal(rerender){
+  const u=UNITS.find(x=>x.n===cur.unit);
+  const meta = `الوحدة ${cur.unit} — ${u?u.title:''}`;
+  openTabModal('🧩 المفردات', meta, screenVocab());
+  // bind reveal click
+  const card=document.querySelector('#tabModalBody #flashCard');
+  if(card){
+    card.onclick=(e)=>{
+      const t=e.target;
+      if(t && (t.dataset.act==='reveal' || t.closest('[data-act="reveal"]'))){ deck.shown=true; openVocabModal(true); }
+    };
+  }
+}
+function openListenModal(rerender){
+  const u=UNITS.find(x=>x.n===cur.unit);
+  const meta = `الوحدة ${cur.unit} — ${u?u.title:''}`;
+  openTabModal('🎧 الاستماع / الفيديو', meta, screenListen());
+}
+
 function openGrammarFullscreen(){
   const u=UNITS.find(x=>x.n===cur.unit);
   const box=document.getElementById("grammarFsBody");
@@ -1359,9 +1416,19 @@ function openGrammarFullscreen(){
     const rulesHtml = grammarText ? `<div class="card" style="margin:0 0 12px"><div style="font-weight:900;margin-bottom:8px">شرح القاعدة</div><div style="font-size:1.02rem;line-height:2;white-space:pre-wrap">${esc(String(grammarText))}</div></div>` : "";
     const qHtml = gqs.length ? `<div class="card" style="margin:0 0 12px"><div style="font-weight:900;margin-bottom:8px">مراجعة قواعد (أمثلة/أسئلة)</div>${gqs.map((q,i)=>`<div style="padding:10px 0;border-bottom:1px solid #e2e8f0"><div style="font-weight:800;direction:ltr;text-align:left">${i+1}. ${esc(q.q||"")}</div>${q.options?`<div class="hint" style="direction:ltr;text-align:left;margin-top:4px">Options: ${esc(q.options.join(" | "))}</div>`:""}<div style="margin-top:4px;color:#166534;font-weight:700">✅ ${esc(String(q.options && q.a!=null ? q.options[q.a] : q.a ?? ""))}</div>${q.exp?`<div class="hint" style="margin-top:4px">${esc(q.exp)}</div>`:""}</div>`).join("")}</div>` : `<div class="card" style="margin:0 0 12px"><div class="hint">لا توجد أسئلة قواعد محفوظة لهذه الوحدة حالياً.</div></div>`;
     const vHtml = vocab.length ? `<div class="card" style="margin:0"><div style="font-weight:900;margin-bottom:8px">مفردات مساعدة للوحدة</div><div style="display:flex;flex-wrap:wrap;gap:8px">${vocab.map(v=>`<span class="tag" style="direction:ltr">${esc(v.word||v.en||"")} = ${esc(v.ar||v.meaning||"")}</span>`).join("")}</div></div>` : "";
-    box.innerHTML = `${rulesHtml}${qHtml}${vHtml}`;
+    box.innerHTML = `
+      <div class="banner" style="margin:0 0 12px">📐 راجع القاعدة ثم ابدأ تمرين القواعد لهذه الوحدة.</div>
+      <div style="margin:0 0 12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="grammarStartQuizBtn">📝 ابدأ تمرين القواعد</button>
+        <button class="btn ghost" onclick="closeGrammarFullscreen()">إغلاق</button>
+      </div>
+      ${rulesHtml}${qHtml}${vHtml}`;
   }
   document.getElementById("grammarFullscreenOverlay")?.classList.add("on");
+  setTimeout(()=>{
+    const b=document.getElementById("grammarStartQuizBtn");
+    if(b) b.onclick=()=>{ closeGrammarFullscreen(); startQuiz(cur.unit,{skill:"grammar",count:6}); };
+  },0);
 }
 window.closeGrammarFullscreen=function(){ document.getElementById("grammarFullscreenOverlay")?.classList.remove("on"); };
 
