@@ -149,3 +149,15 @@ kbd{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:1px 5p
 @keyframes spin{to{transform:rotate(360deg)}}
 .spin{width:42px;height:42px;border:4px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;margin:0 auto 12px;animation:spin 1s linear infinite}
 .loading-txt{color:#fff;font-weight:800}
+
+/* reference-like launcher */
+.act{background:#fff;border:2px solid #cbd5e1;padding:18px 16px;border-radius:16px;font-weight:800;font-size:1rem;color:var(--secondary);cursor:pointer;transition:.2s;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(15,23,42,.05);text-align:right;width:100%;margin-bottom:12px}
+.act:hover{transform:translateY(-2px);border-color:#93c5fd;box-shadow:0 10px 24px rgba(15,23,42,.1)}
+.act .ico{font-size:28px;width:44px;text-align:center}
+.act b{display:block;color:var(--secondary);font-size:1rem}
+.act small{display:block;color:var(--muted);font-weight:600;margin-top:4px}
+.tasks-progress-card,.student-banner{background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;padding:16px 20px;margin-bottom:18px;box-shadow:0 2px 8px rgba(15,23,42,.05)}
+.task-chip{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;font-size:.86rem;font-weight:700;color:#475569;display:inline-flex;align-items:center;gap:6px;margin:4px}
+.task-chip.completed{background:#dcfce7;border-color:#86efac;color:#166534}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:22px}
+@media(max-width:640px){.side-actions{display:none}}

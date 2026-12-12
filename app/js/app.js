@@ -1065,6 +1065,16 @@ document.addEventListener("click",e=>{
     bookmarkQuiz:()=>startBookmarkQuiz(),
     clearMistakes:()=>{ if(!confirm("مسح قائمة الأخطاء؟")) return; me.wrongs=[]; saveLocal(); syncStudent(); render(); toast("تم المسح"); },
     toggleSound:()=>{ const on = !(pref.sound===false); setPref({sound: !on}); render(); toast(!on?"تم إيقاف الصوت":"تم تفعيل الصوت"); },
+    openAbout:()=>document.getElementById("aboutModalOverlay")?.classList.add("on"),
+    openAchievements:()=>{
+      const box=document.getElementById("achievementsModalBody");
+      if(box){
+        const done=unitsDoneCount();
+        const badges=(me?.badges||[]).map(b=>`<span class="tag" style="margin:4px">🏅 ${esc(b)}</span>`).join("") || '<div class="hint">لا توجد شارات بعد.</div>';
+        box.innerHTML=`<div class="card" style="margin:0 0 12px"><b>ملخص الإنجاز</b><div style="margin-top:8px">الوحدات المكتملة: <b>${done}/12</b><br>XP: <b>${me?.xp||0}</b><br>الدقة: <b>${accuracy()}%</b></div></div><div class="card" style="margin:0"><b>الشارات</b><div style="margin-top:8px">${badges}</div></div>`;
+      }
+      document.getElementById("achievementsModalOverlay")?.classList.add("on");
+    },
     logout:async()=>{
       try{ await signOut(auth); }catch(e){}
       localStorage.removeItem("emar_me_v1"); location.reload();

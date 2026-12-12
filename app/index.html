@@ -15,6 +15,18 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div class="side-actions" aria-label="أزرار جانبية" style="position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:1500;display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+  <button type="button" class="about-edge-btn" id="aboutEdgeBtn" data-act="openAbout" style="background:linear-gradient(180deg,#1e3a8a 0%,#2563eb 100%);color:#fff;border:1.5px solid rgba(255,255,255,.45);border-left:none;border-radius:0 14px 14px 0;padding:12px 11px;font-weight:900;font-size:.92rem;cursor:pointer;box-shadow:4px 8px 22px rgba(15,23,42,.28);display:inline-flex;flex-direction:column;align-items:center;gap:4px;writing-mode:vertical-rl;text-orientation:mixed"> <span>ℹ️</span><span>حول</span></button>
+  <button type="button" class="achievements-edge-btn" id="achievementsEdgeBtn" data-act="openAchievements" style="background:linear-gradient(180deg,#92400e 0%,#d97706 100%);color:#fff;border:1.5px solid rgba(255,255,255,.45);border-left:none;border-radius:0 14px 14px 0;padding:12px 11px;font-weight:900;font-size:.92rem;cursor:pointer;box-shadow:4px 8px 22px rgba(15,23,42,.28);display:inline-flex;flex-direction:column;align-items:center;gap:4px;writing-mode:vertical-rl;text-orientation:mixed"><span>🏆</span><span>الإنجازات</span></button>
+</div>
+<div id="aboutModalOverlay" class="overlay" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="overlay-card" style="max-width:560px"><div class="overlay-head"><div style="flex:1"><b>ℹ️ حول المنصة</b></div><button class="back2" onclick="document.getElementById('aboutModalOverlay').classList.remove('on')">✕</button></div>
+  <div class="overlay-body" style="line-height:1.9">Emar Quest — منصة تعليمية تفاعلية للصف الثالث الثانوي الأدبي (البكالوريا) لمادة اللغة الإنكليزية.<br><br>تشمل: نصوص القراءة من كتاب الطالب وكتاب الأنشطة، ترجمة عربية، نطق إنكليزي، أسئلة اختيار من متعدد لكل نص، مفردات، ألعاب، واختبارات.<br><br>التطبيق من إعداد: <b>مدرس اللغة الإنكليزية أسامة الكسمو</b>.</div></div>
+</div>
+<div id="achievementsModalOverlay" class="overlay" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="overlay-card" style="max-width:680px"><div class="overlay-head"><div style="flex:1"><b>🏆 الإنجازات</b></div><button class="back2" onclick="document.getElementById('achievementsModalOverlay').classList.remove('on')">✕</button></div>
+  <div class="overlay-body" id="achievementsModalBody">جارٍ تحميل الإنجازات...</div></div>
+</div>
 <div class="app-credit" style="max-width:1000px;margin:14px auto 4px;padding:12px 18px;border-radius:16px;background:rgba(15,23,42,.66);border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 26px rgba(15,23,42,.28);backdrop-filter:blur(10px);color:#fff;text-align:center;font-size:.95rem;font-weight:800;line-height:1.75;text-shadow:0 1px 8px rgba(0,0,0,.5);">
   <strong>Emar Quest</strong> — منصة تعلّم الإنجليزية للصف الثالث الثانوي الأدبي (كتاب الطالب + كتاب الأنشطة)
 </div>
