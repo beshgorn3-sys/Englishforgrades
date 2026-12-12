@@ -248,19 +248,32 @@ function screenUnit(){
   const p=pct(u.n), q=prog(u.n);
   const acts=[
     {k:"vocab",ico:"📖",t:"المفردات",d:"بطاقات + نطق + ترجمة",act:"openVocab",done:q.vocab},
-    {k:"reading",ico:"📄",t:"القراءة التفاعلية",d:"اضغط أي كلمة لترجمتها",act:"openReading",done:q.reading},
+    {k:"reading",ico:"📄",t:"القراءة التفاعلية",d:"اضغط أي كلمة لترجمتها + استمع + ترجم",act:"openReading",done:q.reading},
     {k:"listen",ico:"🎬",t:"الاستماع",d:"فيديو مرتبط بالموضوع",act:"openListen",done:q.listen},
-    {k:"grammar",ico:"🧩",t:"القواعد",d:"تدريبات وسؤال سريع",act:"openGrammar",done:q.grammar},
+    {k:"grammar",ico:"🧩",t:"القواعد",d:"تدريبات وأسئلة قواعد",act:"openGrammar",done:q.grammar},
     {k:"quiz",ico:"🏆",t:"تحدي الوحدة",d:"Boss Fight — 10 أسئلة",act:"startQuiz",done:q.quiz}
   ];
+  const doneCount = acts.filter(a=>a.done).length;
   return `
     <div class="page-head"><button class="back" data-act="home">←</button><h2>${u.n}. ${esc(u.title)}</h2><span class="tag">${esc(u.module)}</span></div>
+    <div class="tasks-progress-card">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px"><b>إنجاز مهام الوحدة</b><span class="tag" id="tasksProgressText">${doneCount} / ${acts.length}</span></div>
+      <div class="progress" style="margin-top:0"><div id="tasksProgressFill" style="width:${Math.round((doneCount/acts.length)*100)}%"></div></div>
+      <div style="margin-top:10px">
+        ${acts.map(a=>`<span class="task-chip ${a.done?'completed':''}">${a.done?'✅':'⬜'} ${esc(a.t)}</span>`).join("")}
+      </div>
+    </div>
     <div class="ring" style="--p:${p}%"><span>${p}%</span></div>
     <div class="hint" style="text-align:center;margin:0 0 8px">أكمل البطاقات لفتح النجوم والانتقال للوحدة التالية</div>
     <div class="activity-list">
       ${acts.map((a,i)=>`<button class="act" data-act="${a.act}" data-u="${u.n}">
         <div class="ico">${a.ico}</div><div style="flex:1"><b>${a.t}</b><small>${a.d}</small></div>
         <div class="check">${a.done?"✅":""}</div></button>`).join("")}
+    </div>
+    <div class="card" style="margin:0 0 18px">
+      <div style="font-weight:900;margin-bottom:6px">📐 القاعدة (وضع ملء الشاشة)</div>
+      <div class="hint" style="margin:0 0 10px">افتح القاعدة في نافذة كبيرة لمراجعة شرح/أسئلة القواعد الخاصة بالوحدة.</div>
+      <button class="btn primary sm" data-act="openGrammarFs">فتح القاعدة ملء الشاشة</button>
     </div>`;
 }
 
@@ -327,6 +340,15 @@ function renderReadingModal(){
         <button class="btn ${rdShowAr?"primary":"ghost"} sm" data-act="rdToggleAr">${rdShowAr?"إخفاء الترجمة":"🌐 ترجمة النص للعربية"}</button>
         <button class="btn ghost sm" data-act="rdAutoTranslate">✨ ترجمة تلقائية كاملة</button>
         <span class="hint" style="margin:0">السرعة: ${esc(String(ttsRate()))}x</span>
+      </div>
+      <div class="listening-progress-wrap" style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px">
+        <div class="listening-progress-top" style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px;font-size:.86rem;font-weight:800;color:#334155">
+          <span id="listeningStatusText">🎧 جاهز للاستماع</span>
+          <span id="listeningPercentText">0%</span>
+        </div>
+        <div class="listening-progress-track" style="width:100%;height:10px;background:#dbeafe;border-radius:999px;overflow:hidden">
+          <div id="listeningProgressFill" class="listening-progress-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#60a5fa);border-radius:999px;transition:width .25s ease"></div>
+        </div>
       </div>
     </div>
     <div class="reader-card" id="readerText"><div class="rd-title">${esc(curText.title||"")}</div><p>${esc(text)}</p></div>
@@ -1075,6 +1097,14 @@ document.addEventListener("click",e=>{
       }
       document.getElementById("achievementsModalOverlay")?.classList.add("on");
     },
+    openNotifications:()=>{
+      renderNotifications();
+      document.getElementById("notificationsModalOverlay")?.classList.add("on");
+      markNotificationsRead();
+    },
+    openGrammarFs:()=>{
+      openGrammarFullscreen();
+    },
     logout:async()=>{
       try{ await signOut(auth); }catch(e){}
       localStorage.removeItem("emar_me_v1"); location.reload();
@@ -1278,4 +1308,144 @@ function speakTextWeb(text){
   next();
 }
 
+/* ======================= إشعارات / قواعد fullscreen / تقدم الاستماع ======================= */
+function getNotifications(){
+  const items=[
+    {id:"welcome", title:"مرحباً بك في Emar Quest", body:"ابدأ من الوحدات ثم افتح نص القراءة واستمع له وأجب عن الأسئلة.", time:"الآن"},
+    {id:"tip-tts", title:"نصيحة الصوت", body:"إذا لم يعمل الصوت: تأكد أن الصوت مفعّل من الملف الشخصي، ثم امسح كاش الموقع وأعد فتحه.", time:""},
+    {id:"tip-translate", title:"ترجمة النصوص", body:"يمكنك الضغط على أي كلمة لترجمتها، أو استخدام زر ترجمة النص/ترجمة تلقائية كاملة داخل نافذة القراءة.", time:""}
+  ];
+  if(config.announcement) items.unshift({id:"ann", title:"إعلان المعلم", body:String(config.announcement), time:""});
+  return items;
+}
+function unreadNotifCount(){
+  const read = readLS("emar_notif_read", []);
+  return getNotifications().filter(n=>!read.includes(n.id)).length;
+}
+function updateNotifBadge(){
+  const b=document.getElementById("notifBadge"); if(!b) return;
+  const n=unreadNotifCount();
+  b.style.display = n>0 ? "inline-flex" : "none";
+  b.textContent = String(n);
+}
+function renderNotifications(){
+  const box=document.getElementById("notificationsModalBody"); if(!box) return;
+  const read = readLS("emar_notif_read", []);
+  const items=getNotifications();
+  box.innerHTML = items.map(n=>`
+    <div class="notif-item ${read.includes(n.id)?"":"unread"}" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px;background:${read.includes(n.id)?"#f8fafc":"#fffbeb"};margin-bottom:9px">
+      <div style="font-weight:900;color:#0f172a">${esc(n.title)}</div>
+      <div style="font-size:.9rem;color:#334155;margin-top:4px;line-height:1.7">${esc(n.body)}</div>
+      ${n.time?`<div style="font-size:.74rem;color:#64748b;margin-top:5px;font-weight:700">${esc(n.time)}</div>`:""}
+    </div>`).join("") || '<div class="hint">لا توجد إشعارات.</div>';
+  updateNotifBadge();
+}
+function markNotificationsRead(){
+  const ids=getNotifications().map(n=>n.id);
+  writeLS("emar_notif_read", ids);
+  updateNotifBadge();
+  renderNotifications();
+}
+
+function openGrammarFullscreen(){
+  const u=UNITS.find(x=>x.n===cur.unit);
+  const box=document.getElementById("grammarFsBody");
+  const title=document.getElementById("grammarFsTitle");
+  if(title) title.textContent = "📐 القاعدة — الوحدة " + (u? (u.n + ": " + u.title) :"");
+  if(box){
+    const gqs = questionsAll.filter(q=>q.unit===cur.unit && q.skill==="grammar").slice(0,30);
+    const vocab = vocabAll.filter(v=>v.unit===cur.unit).slice(0,12);
+    const grammarText = (u && (u.grammar || u.rule || u.grammarText)) ? (u.grammar || u.rule || u.grammarText) : "";
+    const rulesHtml = grammarText ? `<div class="card" style="margin:0 0 12px"><div style="font-weight:900;margin-bottom:8px">شرح القاعدة</div><div style="font-size:1.02rem;line-height:2;white-space:pre-wrap">${esc(String(grammarText))}</div></div>` : "";
+    const qHtml = gqs.length ? `<div class="card" style="margin:0 0 12px"><div style="font-weight:900;margin-bottom:8px">مراجعة قواعد (أمثلة/أسئلة)</div>${gqs.map((q,i)=>`<div style="padding:10px 0;border-bottom:1px solid #e2e8f0"><div style="font-weight:800;direction:ltr;text-align:left">${i+1}. ${esc(q.q||"")}</div>${q.options?`<div class="hint" style="direction:ltr;text-align:left;margin-top:4px">Options: ${esc(q.options.join(" | "))}</div>`:""}<div style="margin-top:4px;color:#166534;font-weight:700">✅ ${esc(String(q.options && q.a!=null ? q.options[q.a] : q.a ?? ""))}</div>${q.exp?`<div class="hint" style="margin-top:4px">${esc(q.exp)}</div>`:""}</div>`).join("")}</div>` : `<div class="card" style="margin:0 0 12px"><div class="hint">لا توجد أسئلة قواعد محفوظة لهذه الوحدة حالياً.</div></div>`;
+    const vHtml = vocab.length ? `<div class="card" style="margin:0"><div style="font-weight:900;margin-bottom:8px">مفردات مساعدة للوحدة</div><div style="display:flex;flex-wrap:wrap;gap:8px">${vocab.map(v=>`<span class="tag" style="direction:ltr">${esc(v.word||v.en||"")} = ${esc(v.ar||v.meaning||"")}</span>`).join("")}</div></div>` : "";
+    box.innerHTML = `${rulesHtml}${qHtml}${vHtml}`;
+  }
+  document.getElementById("grammarFullscreenOverlay")?.classList.add("on");
+}
+window.closeGrammarFullscreen=function(){ document.getElementById("grammarFullscreenOverlay")?.classList.remove("on"); };
+
+// listening progress hook for reading modal
+let listenProgress={total:0,done:0,active:false};
+const _speakTextOrig = speakText;
+speakText = function(text){
+  if(pref.sound===false) return;
+  if(!text) return;
+  // set initial status; detailed progress is updated by speakTextWeb wrapper when used
+  try{
+    const bar=document.getElementById("listeningProgressFill");
+    const pct=document.getElementById("listeningPercentText");
+    const st=document.getElementById("listeningStatusText");
+    if(bar) bar.style.width="5%";
+    if(pct) pct.textContent="0%";
+    if(st) st.textContent="🔊 جارٍ الاستماع...";
+  }catch{}
+  // if ResponsiveVoice will be used, mark active and finish on end via polling fallback
+  const useRV = ((config.ttsProvider||"webspeech") === "responsivevoice") || ((config.ttsProvider||"webspeech") === "auto" && !window.speechSynthesis);
+  if(useRV){
+    ensureResponsiveVoice().then(ok=>{
+      if(ok && window.responsiveVoice){
+        const bar=document.getElementById("listeningProgressFill");
+        const pct=document.getElementById("listeningPercentText");
+        const st=document.getElementById("listeningStatusText");
+        try{ window.responsiveVoice.cancel(); }catch{}
+        const rate=ttsRate();
+        window.responsiveVoice.speak(String(text), "UK English Female", {
+          rate, pitch:1,
+          onstart:()=>{ if(bar) bar.style.width="10%"; if(st) st.textContent="🔊 جارٍ الاستماع..."; },
+          onend:()=>{ if(bar) bar.style.width="100%"; if(pct) pct.textContent="100%"; if(st) st.textContent="✅ اكتمل الاستماع للنص"; }
+        });
+        return;
+      }
+      return speakTextWeb(text);
+    });
+    return;
+  }
+  return _speakTextOrig(text);
+};
+const _speakStopOrig = speakStop;
+speakStop = function(){
+  listenProgress.active=false;
+  const st=document.getElementById("listeningStatusText");
+  if(st) st.textContent="⏹️ تم إيقاف الاستماع";
+  return _speakStopOrig();
+};
+
+// patch speakTextWeb to update progress (wrap by monkey-patching after definition)
+(function(){
+  const orig = speakTextWeb;
+  speakTextWeb = function(text){
+    if(pref.sound===false) return;
+    if(!window.speechSynthesis||!text){ if(!window.responsiveVoice) toast("النطق غير مدعوم على هذا الجهاز"); return; }
+    try{ speechSynthesis.cancel(); }catch{}
+    const parts=String(text).match(/[^.!?\n]+[.!?]?/g)||[String(text)];
+    const chunks=[]; let buf="";
+    for(const p of parts){ const s=p.trim(); if(!s) continue; if((buf+" "+s).trim().length>220){ if(buf) chunks.push(buf.trim()); buf=s; } else buf=(buf+" "+s).trim(); }
+    if(buf) chunks.push(buf.trim());
+    listenProgress={total:chunks.length,done:0,active:true};
+    const bar=document.getElementById("listeningProgressFill");
+    const pct=document.getElementById("listeningPercentText");
+    const st=document.getElementById("listeningStatusText");
+    if(bar) bar.style.width="0%"; if(pct) pct.textContent="0%"; if(st) st.textContent="🔊 جارٍ الاستماع...";
+    let i=0;
+    const next=()=>{
+      if(i>=chunks.length){
+        listenProgress.active=false; listenProgress.done=listenProgress.total;
+        if(bar) bar.style.width="100%"; if(pct) pct.textContent="100%"; if(st) st.textContent="✅ اكتمل الاستماع للنص";
+        return;
+      }
+      const u=new SpeechSynthesisUtterance(chunks[i++]);
+      const v=ttsVoice(); if(v) u.voice=v;
+      u.lang=(v&&v.lang)||config.ttsLang||"en-GB";
+      u.rate=ttsRate();
+      u.onend=()=>{ listenProgress.done=i; const p=Math.round((i/Math.max(1,listenProgress.total))*100); if(bar) bar.style.width=p+"%"; if(pct) pct.textContent=p+"%"; next(); };
+      u.onerror=()=>{ listenProgress.done=i; next(); };
+      try{ speechSynthesis.resume(); }catch{}
+      speechSynthesis.speak(u);
+    };
+    next();
+  };
+})();
+
+updateNotifBadge();
 init();

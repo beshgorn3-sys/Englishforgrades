@@ -27,6 +27,14 @@
   <div class="overlay-card" style="max-width:680px"><div class="overlay-head"><div style="flex:1"><b>🏆 الإنجازات</b></div><button class="back2" onclick="document.getElementById('achievementsModalOverlay').classList.remove('on')">✕</button></div>
   <div class="overlay-body" id="achievementsModalBody">جارٍ تحميل الإنجازات...</div></div>
 </div>
+<div id="notificationsModalOverlay" class="overlay" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="overlay-card" style="max-width:580px"><div class="overlay-head"><div style="flex:1"><b>🔔 الإشعارات</b></div><button class="back2" onclick="document.getElementById('notificationsModalOverlay').classList.remove('on')">✕</button></div>
+  <div class="overlay-body" id="notificationsModalBody"></div></div>
+</div>
+<div id="grammarFullscreenOverlay" class="overlay" onclick="if(event.target===this)closeGrammarFullscreen()">
+  <div class="overlay-card" style="max-width:1100px;width:96vw"><div class="overlay-head"><div style="flex:1"><b id="grammarFsTitle">📐 القاعدة</b></div><button class="back2" onclick="closeGrammarFullscreen()">✕</button></div>
+  <div class="overlay-body" id="grammarFsBody" style="min-height:60vh"></div></div>
+</div>
 <div class="app-credit" style="max-width:1000px;margin:14px auto 4px;padding:12px 18px;border-radius:16px;background:rgba(15,23,42,.66);border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 26px rgba(15,23,42,.28);backdrop-filter:blur(10px);color:#fff;text-align:center;font-size:.95rem;font-weight:800;line-height:1.75;text-shadow:0 1px 8px rgba(0,0,0,.5);">
   <strong>Emar Quest</strong> — منصة تعلّم الإنجليزية للصف الثالث الثانوي الأدبي (كتاب الطالب + كتاب الأنشطة)
 </div>
@@ -61,6 +69,7 @@
       <div class="hello" id="hello">مرحباً بك 👋</div>
       <h1 id="topTitle">منصة الطالب - القراءة والأنشطة والاختبارات</h1>
     </div>
+    <button class="notif-header-btn" id="notificationBellBtn" data-act="openNotifications" aria-label="الإشعارات" style="position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;font-weight:800;font-size:.86rem;cursor:pointer">🔔 <span id="notifBadge" class="notif-badge hidden" style="position:absolute;top:-5px;left:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font-size:.7rem;font-weight:900;display:none;align-items:center;justify-content:center;border:2px solid #1e3a8a">0</span></button>
     <button class="btn ghost sm" data-act="profile" title="ملفي">👤 ملفي</button>
   </div>
   <div id="screen"></div>
