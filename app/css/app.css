@@ -28,6 +28,7 @@ button{font:inherit}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 /* shell/header */
 #shell{display:none;min-height:100vh}
+#shell.on{display:block}
 .top,header{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 55%,#2563eb 100%);color:#fff;padding:15px 22px;box-shadow:0 4px 16px rgba(15,23,42,.16);position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:12px}
 .logo{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);display:grid;place-items:center;font-weight:900;font-size:20px}
 .hello{font-size:.85rem;color:#dbeafe;font-weight:600}
