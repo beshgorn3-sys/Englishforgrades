@@ -988,10 +988,9 @@ document.addEventListener("click",e=>{
     profile:()=>go("profile"),
     games:()=>go("games"),
     openUnit:()=>{ speakStop(); go("unit",u); },
-    openReading:()=>go("reading",u),
-    openVocab:()=>{cur.screen="unit"; if(acts.openVocab) return acts.openVocab(); openVocabModal();},
-    openReading:()=>{cur.screen="unit"; if(acts.openReading) return acts.openReading(); openReadingTabModal(); },
-    openListen:()=>{cur.screen="unit"; if(acts.openListen) return acts.openListen(); openListenModal();},
+    openVocab:()=>{cur.screen="unit"; openVocabModal();},
+    openReading:()=>{cur.screen="unit"; openReadingTabModal(); },
+    openListen:()=>{cur.screen="unit"; openListenModal();},
     openGames:()=>{cur.screen="games"; render();},
     openGrammar:()=>{ openGrammarFullscreen(); },
     startQuiz:()=>startQuiz(u,{count:10}),
@@ -1393,10 +1392,11 @@ function openTabModal(title, meta, html){
   if(b) b.innerHTML=html||'';
   document.getElementById('tabModalOverlay')?.classList.add('on');
 }
-window.closeTabModal=function(){
+function closeTabModal(){
   try{speakStop();}catch{}
   document.getElementById('tabModalOverlay')?.classList.remove('on');
-};
+}
+window.closeTabModal=closeTabModal;
 function tabModalOpen(){ return document.getElementById('tabModalOverlay')?.classList.contains('on'); }
 function renderTabModalContent(){
   if(!tabModalOpen()) return false;
@@ -1511,7 +1511,8 @@ function openGrammarFullscreen(){
     if(b) b.onclick=()=>{ closeGrammarFullscreen(); startQuiz(cur.unit,{skill:"grammar",count:6}); };
   },0);
 }
-window.closeGrammarFullscreen=function(){ document.getElementById("grammarFullscreenOverlay")?.classList.remove("on"); };
+function closeGrammarFullscreen(){ document.getElementById("grammarFullscreenOverlay")?.classList.remove("on"); }
+window.closeGrammarFullscreen=closeGrammarFullscreen;
 
 // listening progress hook for reading modal
 let listenProgress={total:0,done:0,active:false};
