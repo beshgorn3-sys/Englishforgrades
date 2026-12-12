@@ -1340,6 +1340,8 @@ function speakTextWeb(text){
 }
 
 /* ======================= إشعارات / قواعد fullscreen / تقدم الاستماع ======================= */
+function readLS(k, def){ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?def:v; }catch{ return def; } }
+function writeLS(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 let remoteNotifs=[];
 function getNotifications(){
   const base=[
