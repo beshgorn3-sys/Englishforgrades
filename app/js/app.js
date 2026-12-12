@@ -1185,9 +1185,44 @@ if(window.speechSynthesis){
   try{ speechSynthesis.onvoiceschanged = ()=>{ try{ speechSynthesis.getVoices(); }catch{} }; }catch{}
   loadVoices();
 }
+let rvLoading=null;
+function ensureResponsiveVoice(){
+  if(window.responsiveVoice) return Promise.resolve(true);
+  if(rvLoading) return rvLoading;
+  rvLoading=new Promise(res=>{
+    const key=(config.responsiveVoiceKey||"").trim();
+    const src="https://code.responsivevoice.org/responsivevoice.js"+(key?("?key="+encodeURIComponent(key)):"");
+    const s=document.createElement("script");
+    s.src=src; s.async=true;
+    s.onload=()=>res(!!window.responsiveVoice);
+    s.onerror=()=>res(false);
+    document.head.appendChild(s);
+    setTimeout(()=>res(!!window.responsiveVoice), 4000);
+  });
+  return rvLoading;
+}
+function rvVoiceName(){
+  return config.rvVoice || (String(config.ttsLang||"en-GB").toLowerCase().startsWith("en-us") ? "US English Female" : "UK English Female");
+}
+function speakWithRV(text){
+  if(!window.responsiveVoice) return false;
+  try{
+    responsiveVoice.cancel();
+    responsiveVoice.speak(String(text), rvVoiceName(), {rate: ttsRate(), pitch:1});
+    return true;
+  }catch(e){ return false; }
+}
 function speak(word){
   if(pref.sound===false) return;
-  if(!window.speechSynthesis||!word){ toast("النطق غير مدعوم على هذا الجهاز"); return; }
+  if(!word){ return; }
+  if(config.useResponsiveVoice){
+    ensureResponsiveVoice().then(ok=>{ if(!(ok && speakWithRV(word))) speakWeb(word); });
+    return;
+  }
+  speakWeb(word);
+}
+function speakWeb(word){
+  if(!window.speechSynthesis||!word){ if(!window.responsiveVoice) toast("النطق غير مدعوم على هذا الجهاز"); return; }
   try{ speechSynthesis.cancel(); }catch{}
   const u=new SpeechSynthesisUtterance(String(word));
   const v=ttsVoice(); if(v) u.voice=v;
@@ -1197,10 +1232,18 @@ function speak(word){
   try{ speechSynthesis.resume(); }catch{}
   speechSynthesis.speak(u);
 }
-function speakStop(){ try{ speechSynthesis?.cancel(); }catch(e){} }
+function speakStop(){ try{ speechSynthesis?.cancel(); }catch(e){} try{ window.responsiveVoice?.cancel?.(); }catch(e){} }
 function speakText(text){
   if(pref.sound===false) return;
-  if(!window.speechSynthesis||!text){ toast("النطق غير مدعوم على هذا الجهاز"); return; }
+  if(!text) return;
+  if(config.useResponsiveVoice){
+    ensureResponsiveVoice().then(ok=>{ if(!(ok && speakWithRV(text))) speakTextWeb(text); });
+    return;
+  }
+  speakTextWeb(text);
+}
+function speakTextWeb(text){
+  if(!window.speechSynthesis||!text){ if(!window.responsiveVoice) toast("النطق غير مدعوم على هذا الجهاز"); return; }
   try{ speechSynthesis.cancel(); }catch{}
   const parts=String(text).match(/[^.!?\n]+[.!?]?/g)||[String(text)];
   const chunks=[];
