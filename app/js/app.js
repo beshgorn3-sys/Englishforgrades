@@ -58,6 +58,14 @@ async function init(){
     withTimeout(loadAds(),2200,null)
   ]);
   config=cfg;
+  try{
+    const ns=await withTimeout(getDoc(doc(db,"config","notifications")),2000,null);
+    if(ns && ns.exists && ns.exists()){
+      const d=ns.data()||{};
+      if(Array.isArray(d.items)) remoteNotifs=d.items.filter(x=>x && (x.title||x.body)).map((x,i)=>({id:x.id||("n"+i), title:x.title||"إشعار", body:x.body||"", time:x.time||""}));
+    }
+  }catch(e){}
+  updateNotifBadge();
   if(!vocabAll.length) vocabAll=VOCAB_SEED;
   if(!questionsAll.length) questionsAll=QUESTIONS_SEED;
 
@@ -982,19 +990,29 @@ document.addEventListener("click",e=>{
     openUnit:()=>{ speakStop(); go("unit",u); },
     openReading:()=>go("reading",u),
     openVocab:()=>{cur.screen="unit"; if(acts.openVocab) return acts.openVocab(); openVocabModal();},
-    openReading:()=>{cur.screen="reading"; if(acts.openReading) return acts.openReading(); render();},
+    openReading:()=>{cur.screen="unit"; if(acts.openReading) return acts.openReading(); openReadingTabModal(); },
     openListen:()=>{cur.screen="unit"; if(acts.openListen) return acts.openListen(); openListenModal();},
     openGames:()=>{cur.screen="games"; render();},
     openGrammar:()=>{ openGrammarFullscreen(); },
     startQuiz:()=>startQuiz(u,{count:10}),
     openText:()=>openReadingText(t.dataset.tid),
     rdClose:()=>closeReadingModal(),
-    rdListen:()=>{ if(curText) speakText(curText.text||""); },
+    rdListen:()=>{
+      const root = tabModalOpen()? document.querySelector('#tabModalBody') : document;
+      const p = root?.querySelector('#readerText p') || document.querySelector('#readerText p');
+      if(p) speakText(p.textContent||""); else if(curText) speakText(curText.text||"");
+    },
     rdStop:()=>speakStop(),
     rdToggleAr:()=>{ rdShowAr=!rdShowAr; renderReadingModal(); bindTap($("#readerText p")); },
+    rdTabToggleAr:()=>{ rdTab.showAr=!rdTab.showAr; openReadingTabModal(rdTab.textId); },
+    rdTabSelect:()=>{ rdTab.autoAr=""; openReadingTabModal(t.dataset.tid||rdTab.textId); },
+    rdTabClose:()=>{ closeTabModal(); },
     rdAutoTranslate:async()=>{
       if(!curText) return;
-      const box=$("#readingAutoAr"); const wrap=$("#readingAutoArBox"); if(!box) return;
+      const root = tabModalOpen()? document.querySelector('#tabModalBody') : document;
+      const box = root?.querySelector("#readingAutoAr") || document.getElementById("readingAutoAr");
+      const wrap = root?.querySelector("#readingAutoArBox") || document.getElementById("readingAutoArBox");
+      if(!box) return;
       if(wrap) wrap.style.display="block"; box.textContent="جارِ ترجمة النص كاملاً...";
       try{
         const key="fulltr_"+curText.id;
@@ -1038,9 +1056,9 @@ document.addEventListener("click",e=>{
     },
     startTextQuiz:()=>startQuiz(cur.unit,{count:+(config.readingQuestionsCount||10), skill:"reading", textId:t.dataset.tid||null}),
     startReadingQuiz:()=>startQuiz(u,{count:+(config.readingQuestionsCount||10), skill:"reading"}),
-    doneReading:async()=>{ speakStop(); try{closeReadingModal();}catch{} await complete(u,"reading",100); go("unit",u); },
-    doneListen:async()=>{ await complete(u,"listen",100); try{closeTabModal();}catch{} go("unit",u); },
-    doneVocab:async()=>{ await complete(u,"vocab",100); try{closeTabModal();}catch{} go("unit",u); },
+    doneReading:async()=>{ const uu=u||cur.unit; speakStop(); try{closeReadingModal();}catch{} try{closeTabModal();}catch{} await complete(uu,"reading",100); go("unit",uu); },
+    doneListen:async()=>{ const uu=u||cur.unit; await complete(uu,"listen",100); try{closeTabModal();}catch{} go("unit",uu); },
+    doneVocab:async()=>{ const uu=u||cur.unit; await complete(uu,"vocab",100); try{closeTabModal();}catch{} go("unit",uu); },
     reveal:()=>{ deck.shown=true; if(tabModalOpen()) { openVocabModal(true); } else { renderScreen(); } },
     cardPrev:()=>{ deck.i=(deck.i-1+deck.list.length)%deck.list.length; deck.shown=false; if(tabModalOpen()) { openVocabModal(true); } else { renderScreen(); } },
     cardNext:()=>{ deck.i=(deck.i+1)%deck.list.length; deck.shown=false; if(tabModalOpen()) { openVocabModal(true); } else { renderScreen(); } },
@@ -1322,14 +1340,18 @@ function speakTextWeb(text){
 }
 
 /* ======================= إشعارات / قواعد fullscreen / تقدم الاستماع ======================= */
+let remoteNotifs=[];
 function getNotifications(){
-  const items=[
-    {id:"welcome", title:"مرحباً بك في Emar Quest", body:"ابدأ من الوحدات ثم افتح نص القراءة واستمع له وأجب عن الأسئلة.", time:"الآن"},
+  const base=[
+    {id:"welcome", title:"مرحباً بك في Emar Quest", body:"ابدأ من الوحدات ثم افتح نص القراءة واستمع له وأجب عن الأسئلة.", time:""},
     {id:"tip-tts", title:"نصيحة الصوت", body:"إذا لم يعمل الصوت: تأكد أن الصوت مفعّل من الملف الشخصي، ثم امسح كاش الموقع وأعد فتحه.", time:""},
     {id:"tip-translate", title:"ترجمة النصوص", body:"يمكنك الضغط على أي كلمة لترجمتها، أو استخدام زر ترجمة النص/ترجمة تلقائية كاملة داخل نافذة القراءة.", time:""}
   ];
-  if(config.announcement) items.unshift({id:"ann", title:"إعلان المعلم", body:String(config.announcement), time:""});
-  return items;
+  const items=[...remoteNotifs, ...base];
+  if(config.announcement) items.unshift({id:"ann_"+String(config.announcement).slice(0,30), title:"إعلان المعلم", body:String(config.announcement), time:""});
+  // de-dup by id
+  const seen=new Set();
+  return items.filter(n=>{ const id=n.id||n.title; if(seen.has(id)) return false; seen.add(id); return true; });
 }
 function unreadNotifCount(){
   const read = readLS("emar_notif_read", []);
@@ -1402,6 +1424,63 @@ function openListenModal(rerender){
   const u=UNITS.find(x=>x.n===cur.unit);
   const meta = `الوحدة ${cur.unit} — ${u?u.title:''}`;
   openTabModal('🎧 الاستماع / الفيديو', meta, screenListen());
+}
+
+let rdTab = { textId:null, showAr:false, autoAr:"" };
+function openReadingTabModal(textId){
+  const u=UNITS.find(x=>x.n===cur.unit);
+  const texts=getReadingTexts(cur.unit);
+  if(!texts.length){
+    openTabModal('📖 قراءة النص', `الوحدة ${cur.unit} — ${u?u.title:''}`, `<div class="card muted">لا توجد نصوص مضافة لهذه الوحدة بعد.</div>`);
+    return;
+  }
+  const t = texts.find(x=>x.id===textId) || texts.find(x=>x.id===rdTab.textId) || texts[0];
+  rdTab.textId = t.id;
+  curText = t;
+  const qCount = questionsAll.filter(q=>q.unit===cur.unit && q.skill==="reading" && (!q.textId || q.textId===t.id)).length;
+  const text = t.text || "النص غير متوفر بعد.";
+  const ar = t.textAr || "الترجمة العربية لهذا النص ستُضاف قريباً.";
+  const selector = texts.length>1 ? `
+    <div class="card" style="margin:0 0 10px">
+      <div style="font-weight:900;margin-bottom:8px">نصوص الوحدة (كتاب البكالوريا)</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${texts.map((x,i)=>`<button class="btn ${x.id===t.id?'primary':'ghost'} sm" data-act="rdTabSelect" data-tid="${esc(x.id)}">${i+1}. ${esc((x.title||'نص').slice(0,28))}</button>`).join("")}
+      </div>
+    </div>` : '';
+  const html = `
+    ${selector}
+    <div class="banner" style="margin:0 0 10px">💡 اضغط على أي كلمة إنكليزية لتظهر نافذة: نطق الكلمة 🎤 + ترجمتها بالعربية + مرادف إنكليزي قصير.</div>
+    <div class="card" style="margin:0 0 10px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn primary sm" data-act="rdListen">🔊 استمع للنص كاملاً</button>
+        <button class="btn ghost sm" data-act="rdStop">⏹ إيقاف</button>
+        <button class="btn ${rdTab.showAr?'primary':'ghost'} sm" data-act="rdTabToggleAr">${rdTab.showAr?'إخفاء الترجمة':'🌐 ترجمة النص للعربية'}</button>
+        <button class="btn ghost sm" data-act="rdAutoTranslate">✨ ترجمة تلقائية كاملة</button>
+        <span class="hint" style="margin:0">السرعة: ${esc(String(ttsRate()))}x</span>
+      </div>
+      <div class="listening-progress-wrap" style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px">
+        <div class="listening-progress-top" style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px;font-size:.86rem;font-weight:800;color:#334155">
+          <span id="listeningStatusText">🎧 جاهز للاستماع</span>
+          <span id="listeningPercentText">0%</span>
+        </div>
+        <div class="listening-progress-track" style="width:100%;height:10px;background:#dbeafe;border-radius:999px;overflow:hidden">
+          <div id="listeningProgressFill" class="listening-progress-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#60a5fa);border-radius:999px;transition:width .25s ease"></div>
+        </div>
+      </div>
+    </div>
+    <div class="reader-card" id="readerText"><div class="rd-title">${esc(t.title||"")}</div><div class="hint" style="margin:-4px 0 10px">${esc(t.book||"")}${t.titleAr?` — ${esc(t.titleAr)}`:""}</div><p>${esc(text)}</p></div>
+    ${rdTab.showAr?`<div class="card" id="readerAr" style="margin-top:10px;border:1px solid #cfe7df;background:#f6fcfa"><div style="font-weight:900;color:var(--teal);margin-bottom:8px">الترجمة العربية</div><div style="line-height:2;font-size:15px;white-space:pre-wrap">${esc(ar)}</div></div>`:""}
+    <div class="card" id="readingAutoArBox" style="margin-top:10px;border:1px solid #cfe7df;background:#f6fcfa;display:${rdTab.autoAr?'block':'none'}"><div style="font-weight:900;color:var(--teal);margin-bottom:8px">ترجمة تلقائية كاملة</div><div id="readingAutoAr" style="line-height:2;font-size:15px;white-space:pre-wrap">${esc(rdTab.autoAr||"")}</div></div>
+    <div class="card" style="margin-top:10px">
+      <div class="hint" style="margin:0 0 10px">أسئلة الاختبار المتاحة لهذا النص: ${qCount} (يعرض للطالب ${+(config.readingQuestionsCount||10)} حسب إعداد المدير)</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn amber" data-act="startTextQuiz" data-tid="${esc(t.id)}">📝 اختبار هذا النص</button>
+        <button class="btn primary" data-act="doneReading">✅ أكملت القراءة +10 XP</button>
+        <button class="btn ghost" data-act="rdTabClose">إغلاق</button>
+      </div>
+    </div>`;
+  openTabModal('📖 قراءة النص', `الوحدة ${cur.unit} — ${u?u.title:''} — ${t.book||''}`, html);
+  bindTap(document.querySelector('#tabModalBody #readerText p'));
 }
 
 function openGrammarFullscreen(){
