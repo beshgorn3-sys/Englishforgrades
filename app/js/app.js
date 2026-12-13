@@ -3,6 +3,12 @@ import {
   serverTimestamp, studentSignIn, signOut, getConfig
 } from "./firebase.js";
 import { UNITS, READING_TEXTS, VOCAB_SEED, QUESTIONS_SEED, GAMES, SENTENCES_GAME, DEFAULT_CONFIG } from "./data.js";
+import { VOCAB_EXTRA, SENTENCES_EXTRA, GRAMMAR_RULES, QUESTIONS_EXTRA, PRO_GAMES, FEATURES, WORD_REF } from "./data_pro.js";
+import { OFFLINE_DICT } from "./dict.js";
+
+const GAMES_ALL=[...GAMES,...PRO_GAMES];
+const PRO_ICONS=Object.fromEntries(PRO_GAMES.map(g=>[g.id,g.icon||"🎮"]));
+const SENTENCES_ALL=[...(SENTENCES_GAME||[]),...SENTENCES_EXTRA];
 
 /* ======================= أدوات ======================= */
 const $ = s => document.querySelector(s);
@@ -35,6 +41,7 @@ if(pref.sound===false && !pref._soundFixedV13){ pref.sound=true; pref._soundFixe
 function applyPref(){
   document.body.classList.toggle("dark", !!pref.dark);
   document.body.dataset.font = pref.font||"md";
+  document.body.dataset.contrast = pref.contrast ? "high" : "normal";
 }
 function setPref(patch){ pref={...pref,...patch}; savePref(pref); applyPref(); }
 
@@ -68,6 +75,7 @@ async function init(){
   updateNotifBadge();
   if(!vocabAll.length) vocabAll=VOCAB_SEED;
   if(!questionsAll.length) questionsAll=QUESTIONS_SEED;
+  mergeExtras();
 
   const cached=JSON.parse(localStorage.getItem("emar_me_v1")||"null");
   if(cached) me=cached;
@@ -96,6 +104,19 @@ async function loadContent(){
   }catch(e){ offline=true; }
   if(!vocabAll.length) vocabAll=VOCAB_SEED;
   if(!questionsAll.length) questionsAll=QUESTIONS_SEED;
+}
+function mergeExtras(){
+  try{
+    const seen=new Set((vocabAll||[]).map(v=>norm(v.word)));
+    for(const v of VOCAB_EXTRA){
+      const k=norm(v.word);
+      if(k && !seen.has(k)){ vocabAll.push(v); seen.add(k); }
+    }
+    const ids=new Set((questionsAll||[]).map(q=>q.id));
+    for(const q of QUESTIONS_EXTRA){
+      if(q.id && !ids.has(q.id)){ questionsAll.push(q); ids.add(q.id); }
+    }
+  }catch(e){ console.warn("mergeExtras",e); }
 }
 async function loadAds(){
   try{
@@ -160,7 +181,7 @@ function go(s,arg){
   window.scrollTo({top:0,behavior:"instant"});
 }
 function renderHeader(){
-  const titles={home:"رحلتك في الإنجليزية",unit:"الوحدة "+cur.unit,games:"الألعاب",leaders:"لوحة المتصدرين",profile:"ملفي",reading:"القراءة",vocab:"المفردات",listen:"الاستماع",memory:"لعبة الذاكرة",spell:"تهجئة الكلمة",scramble:"رتب الجملة",plan:"خطة الدراسة",certificate:"الشهادة",glossary:"القاموس"};
+  const titles={home:"رحلتك في الإنجليزية",unit:"الوحدة "+cur.unit,games:"الألعاب",leaders:"لوحة المتصدرين",profile:"ملفي",reading:"القراءة",vocab:"المفردات",listen:"الاستماع",memory:"لعبة الذاكرة",spell:"تهجئة الكلمة",scramble:"رتب الجملة",plan:"خطة الدراسة",certificate:"الشهادة",glossary:"القاموس",word:"كلمة اليوم",dict:"القاموس الناطق",grammar:"مرجع القواعد",refs:"المراجع اللغوية",features:"الميزات الاحترافية",study:"مركز الدراسة"};
   $("#hello").textContent="مرحباً "+me.name.split(" ")[0]+" 👋";
   $("#topTitle").textContent=titles[cur.screen]||"Emar Quest";
 }
@@ -168,7 +189,8 @@ function renderScreen(){
   const f={
     home:screenHome,unit:screenUnit,reading:screenReading,vocab:screenVocab,
     listen:screenListen,games:screenGames,leaders:screenLeaders,profile:screenProfile,
-    memory:screenMemory,spell:screenSpell,scramble:screenScramble,plan:screenPlan,certificate:screenCertificate,glossary:screenGlossary
+    memory:screenMemory,spell:screenSpell,scramble:screenScramble,plan:screenPlan,certificate:screenCertificate,glossary:screenGlossary,
+    word:screenWord,dict:screenDictionary,grammar:screenGrammar,refs:screenRefs,features:screenFeatures,study:screenStudy
   }[cur.screen];
   const out=f?f():"";
   if(out && typeof out.then==="function"){
@@ -233,6 +255,16 @@ function screenHome(){
         <button class="btn ghost sm" data-act="dailyPractice">اختبار سريع</button>
         <button class="btn ghost sm" data-act="vocabQuiz">مفردات</button>
         <button class="btn ghost sm" data-act="wordOfDay">كلمة اليوم</button>
+      </div>
+    </div>
+    <div class="card" style="margin:0 16px 12px">
+      <div style="font-weight:900;margin-bottom:8px">🧰 مركز الأدوات</div>
+      <div class="tools-grid" style="padding:0">
+        <button class="tool-btn" data-act="openDictionary"><span class="ico">📚</span><div class="t">القاموس</div><div class="s">كل كلمات الكتابين</div></button>
+        <button class="tool-btn" data-act="openGrammarRef"><span class="ico">📐</span><div class="t">القواعد</div><div class="s">شرح + تدريب</div></button>
+        <button class="tool-btn" data-act="openRefs"><span class="ico">🗂️</span><div class="t">المراجع</div><div class="s">أفعال وتعبيرات</div></button>
+        <button class="tool-btn" data-act="openFeatures"><span class="ico">✨</span><div class="t">الميزات</div><div class="s">${FEATURES.length} ميزة</div></button>
+        <button class="tool-btn" data-act="openStudy"><span class="ico">🧰</span><div class="t">مركز الدراسة</div><div class="s">مؤقت وملاحظات</div></button>
       </div>
     </div>
     <div class="sec-title"><b>خريطة الوحدات</b><span></span><small class="muted">12 محطة</small></div>
@@ -416,9 +448,49 @@ function shortSynonyms(entry){
   }
   return out;
 }
+function wordForms(w){
+  const b=norm(w).replace(/[’']/g,"'");
+  const out=[b];
+  const add=x=>{ if(x && x.length>1 && !out.includes(x)) out.push(x); };
+  if(b.endsWith("ies")&&b.length>3) add(b.slice(0,-3)+"y");
+  if(b.endsWith("ied")&&b.length>3) add(b.slice(0,-3)+"y");
+  if(b.endsWith("ing")&&b.length>4){
+    add(b.slice(0,-3)); add(b.slice(0,-3)+"e");
+    if(b.length>5 && b.slice(-4,-3)===b.slice(-5,-4)) add(b.slice(0,-4));
+  }
+  if(b.endsWith("ed")&&b.length>3){
+    add(b.slice(0,-2)); add(b.slice(0,-1));
+    if(b.length>4 && b.slice(-3,-2)===b.slice(-4,-3)) add(b.slice(0,-3));
+  }
+  if(b.endsWith("es")&&b.length>4) add(b.slice(0,-2));
+  if(b.endsWith("s")&&b.length>3) add(b.slice(0,-1));
+  if(b.endsWith("ly")&&b.length>4) add(b.slice(0,-2));
+  if(b.endsWith("er")&&b.length>4){ add(b.slice(0,-2)); add(b.slice(0,-1)); }
+  if(b.endsWith("est")&&b.length>5){ add(b.slice(0,-3)); add(b.slice(0,-2)); }
+  return out;
+}
+function dictLookup(word){
+  for(const f of wordForms(word)){
+    if(OFFLINE_DICT[f]) return OFFLINE_DICT[f];
+    const v=vocabAll.find(x=>norm(x.word)===f);
+    if(v && v.ar) return v.ar;
+  }
+  return "";
+}
 async function translateWordOnline(word){
+  const local=dictLookup(word);
+  if(local) return local;
   const k="tr_"+norm(word);
   try{ const cached=localStorage.getItem(k); if(cached) return cached; }catch{}
+  try{
+    const r=await fetch("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=ar&q="+encodeURIComponent(word));
+    const j=await r.json();
+    const tr=(Array.isArray(j)?j[0]:(j?.responseData?.translatedText||"")).toString().trim();
+    if(tr && !/MYMEMORY|INVALID|PLEASE SELECT/i.test(tr)){
+      try{ localStorage.setItem(k,tr); }catch{}
+      return tr;
+    }
+  }catch{}
   try{
     const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(word)+"&langpair=en|ar");
     const j=await r.json();
@@ -434,16 +506,16 @@ function openWord(el,cb){
   wordEl=el; wordCb=cb;
   $$(".w.active").forEach(x=>x.classList.remove("active"));
   el.classList.add("active");
-  const key=norm(el.dataset.w).replace(/s$/,"").replace(/ed$/,"").replace(/ing$/,"");
-  let entry=vocabAll.find(v=>norm(v.word)===norm(el.dataset.w))
-         || vocabAll.find(v=>norm(v.word)===key)
-         || vocabAll.find(v=>norm(v.word).startsWith(key) || key.startsWith(norm(v.word)));
+  const base=norm(el.dataset.w);
+  let entry=vocabAll.find(v=>norm(v.word)===base);
+  if(!entry){ for(const f of wordForms(el.dataset.w)){ entry=vocabAll.find(v=>norm(v.word)===f); if(entry) break; } }
+  const local=entry?.ar || dictLookup(el.dataset.w);
   $("#pwName").textContent=el.dataset.w;
-  $("#pwAr").textContent=entry?(entry.ar||"جارِ الترجمة..."):"جارِ الترجمة...";
+  $("#pwAr").textContent=local || "…";
   $("#pwIpa").textContent=entry&&entry.ipa?entry.ipa:"";
   const syns=shortSynonyms(entry);
   const enMeaning=entry?(entry.en||syns.join(" · ")||""):"";
-  $("#pwSyn").innerHTML=enMeaning?`<b>English synonym:</b> ${esc(enMeaning)}`:"<span class='muted'>...</span>";
+  $("#pwSyn").innerHTML=enMeaning?`<b>English synonym:</b> ${esc(enMeaning)}`:"<span class='muted'>—</span>";
   $("#pwEx").innerHTML=entry&&entry.ex?`<b>Example:</b> ${esc(entry.ex)}`:"";
   const pop=$("#wordPop");
   pop.classList.add("show");
@@ -456,13 +528,13 @@ function openWord(el,cb){
   $("#pwSpeak").onclick=()=>speak(el.dataset.w);
   const saveBtn=$("#pwSave");
   if(saveBtn){ saveBtn.onclick=()=>{ if(!me.glossary) me.glossary=[]; const w=el.dataset.w; if(!me.glossary.includes(w)) me.glossary.push(w); saveLocal(); syncStudent(); toast("تم حفظ الكلمة ⭐"); }; }
-  if(!entry || !entry.ar || !enMeaning){
+  if(!local){
     translateWordOnline(el.dataset.w).then(tr=>{
       if(!$("#wordPop").classList.contains("show") || $("#pwName").textContent!==el.dataset.w) return;
       if(tr){
-        $("#pwAr").textContent = entry?.ar ? entry.ar : tr;
-        if(!enMeaning && $("#pwSyn")) $("#pwSyn").innerHTML = `<span class='muted'>ترجمة تلقائية</span>`;
-      } else if(!entry?.ar){
+        $("#pwAr").textContent = tr;
+        try{ localStorage.setItem("tr_"+norm(el.dataset.w), tr); }catch{}
+      } else {
         $("#pwAr").textContent = "(لا توجد ترجمة محفوظة بعد)";
       }
     });
@@ -523,9 +595,9 @@ function screenGames(){
   return `
     <div class="banner">🎮 كل لعبة تستخدم أسئلة ومفردات الوحدات نفسها — وال نقاط تضاف لرصيدك فوراً.</div>
     <div style="padding:4px 16px">
-      ${GAMES.map(g=>{
+      ${GAMES_ALL.map(g=>{
         const on=active[g.id]!==false;
-        const ico={cards:"🃏",memory:"🧠",speed:"⚡",boss:"👑",spell:"🔤",sentence:"🧩",listen:"🎧",truefalse:"✅",vocabquiz:"📚",cloze:"✍️"}[g.id]||"🎮";
+        const ico=PRO_ICONS[g.id]||{cards:"🃏",memory:"🧠",speed:"⚡",boss:"👑",spell:"🔤",sentence:"🧩",listen:"🎧",truefalse:"✅",vocabquiz:"📚",cloze:"✍️"}[g.id]||"🎮";
         return `<button class="act" data-act="playGame" data-g="${g.id}" ${on?"":"disabled style=opacity:.5"}>
           <div class="ico">${ico}</div>
           <div style="flex:1"><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></div><div>→</div></button>`;
@@ -694,6 +766,11 @@ function screenProfile(){
         <button class="tool-btn" data-act="examMode"><span class="ico">🧪</span><div class="t">وضع امتحان</div><div class="s">20 سؤال مختلط</div></button>
         <button class="tool-btn" data-act="listenChoose"><span class="ico">🎧</span><div class="t">استمع واختر</div><div class="s">تدريب استماع ومفردات</div></button>
         <button class="tool-btn" data-act="bookmarkQuiz"><span class="ico">⭐</span><div class="t">اختبار كلماتي</div><div class="s">مراجعة الكلمات المحفوظة</div></button>
+        <button class="tool-btn" data-act="openDictionary"><span class="ico">📚</span><div class="t">القاموس الناطق</div><div class="s">بحث ونطق</div></button>
+        <button class="tool-btn" data-act="openGrammarRef"><span class="ico">📐</span><div class="t">مرجع القواعد</div><div class="s">كل الوحدات</div></button>
+        <button class="tool-btn" data-act="openRefs"><span class="ico">🗂️</span><div class="t">المراجع اللغوية</div><div class="s">أفعال وتعبيرات</div></button>
+        <button class="tool-btn" data-act="openFeatures"><span class="ico">✨</span><div class="t">الميزات</div><div class="s">${FEATURES.length} ميزة</div></button>
+        <button class="tool-btn" data-act="openStudy"><span class="ico">🧰</span><div class="t">مركز الدراسة</div><div class="s">مؤقت وملاحظات</div></button>
       </div>
     </div>
 
@@ -726,14 +803,14 @@ function startQuiz(unit,opts={}){
     seconds:opts.mode==="speed"?180:0, timer:null, showAr:false
   };
   $("#quiz").classList.add("on");
-  const title = opts.mode==="speed" ? "⚡ التحدي السريع"
+  const title = opts.title || (opts.mode==="speed" ? "⚡ التحدي السريع"
     : opts.mode==="exam" ? "🧪 وضع الامتحان"
     : opts.mode==="listenChoose" ? "🎧 استمع واختر"
     : opts.mode==="bookmarkQuiz" ? "⭐ اختبار كلماتي"
     : opts.mode==="cloze" ? "✍️ أكمل الفراغ"
     : opts.skill==="reading" ? "📝 اختبار النص"
     : opts.skill==="grammar" ? "تدريب القواعد"
-    : "🏆 تحدي الوحدة";
+    : "🏆 تحدي الوحدة");
   $("#qTitle").textContent=title;
   renderQ();
   if(quiz.seconds){
@@ -881,13 +958,73 @@ function startBookmarkQuiz(){
   });
   startQuiz(null,{count:pool.length,mode:"bookmarkQuiz",pool});
 }
+function startTagQuiz(tag,title){
+  const pool=questionsAll.filter(q=>q.tag===tag || q.explanation===tag);
+  if(pool.length<3){ toast("لا توجد أسئلة كافية لهذه اللعبة"); return; }
+  startQuiz(null,{count:10,mode:"grammarGame",pool:shuffle(pool).slice(0,12),title});
+}
+function startSynonymQuiz(){
+  const pairs=(WORD_REF.synonyms||[]).filter(p=>p.a&&p.b);
+  const words=vocabAll.map(v=>v.word).filter(w=>w&&/^[A-Za-z]/.test(w));
+  if(pairs.length<3||words.length<8){ toast("لا توجد بيانات كافية"); return; }
+  const pool=shuffle(pairs).slice(0,12).map(p=>{
+    const wrong=shuffle(words.filter(w=>norm(w)!==norm(p.b)&&norm(w)!==norm(p.a))).slice(0,3);
+    return {id:"syn_"+p.a,unit:1,skill:"vocab",type:"mcq",difficulty:"medium",text:`Choose the synonym of "${p.a}".`,textAr:`اختر مرادف كلمة "${p.a}".`,options:shuffle([p.b,...wrong]),answer:p.b,points:2};
+  });
+  startQuiz(null,{count:10,mode:"synonyms",pool,title:"🔁 المرادفات"});
+}
+function startAntonymQuiz(){
+  const pairs=(WORD_REF.antonyms||[]).filter(p=>p.a&&p.b);
+  const words=vocabAll.map(v=>v.word).filter(w=>w&&/^[A-Za-z]/.test(w));
+  if(pairs.length<3||words.length<8){ toast("لا توجد بيانات كافية"); return; }
+  const pool=shuffle(pairs).slice(0,12).map(p=>{
+    const wrong=shuffle(words.filter(w=>norm(w)!==norm(p.b)&&norm(w)!==norm(p.a))).slice(0,3);
+    return {id:"ant_"+p.a,unit:1,skill:"vocab",type:"mcq",difficulty:"medium",text:`Choose the opposite of "${p.a}".`,textAr:`اختر عكس كلمة "${p.a}".`,options:shuffle([p.b,...wrong]),answer:p.b,points:2};
+  });
+  startQuiz(null,{count:10,mode:"antonyms",pool,title:"↔️ الأضداد"});
+}
+function startConditionalsQuiz(){
+  const pool=questionsAll.filter(q=>q.skill==="grammar" && /^If\b/.test(String(q.text||"")));
+  if(pool.length<3){ toast("لا توجد أسئلة كافية"); return; }
+  startQuiz(null,{count:10,mode:"conditionals",pool:shuffle(pool).slice(0,12),title:"🔀 الشروط"});
+}
+function startPassiveQuiz(){
+  const pool=questionsAll.filter(q=>q.skill==="grammar" && (
+    (/→/.test(q.text||"") && !/(said|asked|told|advised)/i.test(q.text||"")) ||
+    /must be|was founded|is supported|has been translated|was performed|is spoken|was written by/i.test(q.text||"")
+  ));
+  if(pool.length<3){ toast("لا توجد أسئلة كافية"); return; }
+  startQuiz(null,{count:10,mode:"passive",pool:shuffle(pool).slice(0,12),title:"🔄 المبني للمجهول"});
+}
+function startReportedQuiz(){
+  const pool=questionsAll.filter(q=>q.skill==="grammar" && /(said|asked|told|advised)/i.test(q.text||""));
+  if(pool.length<3){ toast("لا توجد أسئلة كافية"); return; }
+  startQuiz(null,{count:10,mode:"reported",pool:shuffle(pool).slice(0,12),title:"💬 الكلام المنقول"});
+}
+function startTranslationQuiz(){
+  const pool=questionsAll.filter(q=>/^Which word means/.test(String(q.text||"")));
+  if(pool.length<3){ toast("لا توجد أسئلة كافية"); return; }
+  startQuiz(null,{count:10,mode:"translation",pool:shuffle(pool).slice(0,12),title:"🌐 الترجمة"});
+}
+function startDictation(){
+  const list=shuffle(vocabAll.filter(v=>v.word && /^[A-Za-z]{3,}$/.test(v.word))).slice(0,10);
+  if(list.length<3){ toast("لا توجد مفردات كافية"); return; }
+  const pool=list.map(v=>({id:"dict_"+v.word,unit:v.unit||1,skill:"listening",type:"short_answer",difficulty:"medium",text:"🎧 Listen and write the word you hear.",textAr:"استمع جيداً واكتب الكلمة الإنكليزية التي تسمعها.",options:[],answer:v.word,points:2,listenWord:v.word}));
+  startQuiz(null,{count:pool.length,mode:"dictation",pool,title:"🎧 الإملاء"});
+}
+function wordOfDayEntry(){
+  if(!vocabAll.length) return null;
+  const d=new Date();
+  const n=d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate();
+  return vocabAll[n%vocabAll.length];
+}
 function startClozeQuiz(){
   const pool=shuffle(questionsAll.filter(q=>q.type==="mcq" && /^Complete:|^Choose the correct word:/i.test(String(q.text||"")))).slice(0,10);
   if(pool.length<3){ toast("لا توجد أسئلة كافية"); return; }
   startQuiz(null,{count:pool.length,mode:"cloze",pool,skill:"reading"});
 }
 function startScrambleRound(){
-  const pool=(typeof SENTENCES_GAME!=="undefined"&&SENTENCES_GAME.length)?SENTENCES_GAME:[
+  const pool=(SENTENCES_ALL.length)?SENTENCES_ALL:[
     {en:"Education is the key to success",ar:"التعليم هو مفتاح النجاح"}
   ];
   const pick=pool[Math.floor(Math.random()*pool.length)];
@@ -951,6 +1088,208 @@ function screenCertificate(){
       <div class="hint" style="margin-top:14px">English for Grade 12 — Student's Book & Activity Book</div>
     </div>
     <div style="padding:0 16px 18px"><button class="btn primary block" data-act="shareProgress">📤 مشاركة/نسخ الملخص</button></div>`;
+}
+function screenWord(){
+  const v=wordOfDayEntry();
+  if(!v) return '<div class="empty">لا توجد مفردات بعد.</div>';
+  return `
+    <div class="page-head"><button class="back" data-act="home">←</button><h2>🌟 كلمة اليوم</h2></div>
+    <div class="card" style="text-align:center">
+      <div style="font-size:12px" class="hint">كلمة اليوم تتغير تلقائياً كل يوم</div>
+      <div style="font-size:32px;font-weight:900;direction:ltr;margin:10px 0">${esc(v.word)}</div>
+      ${v.ipa?`<div class="hint" style="direction:ltr">${esc(v.ipa)}</div>`:""}
+      <div style="font-size:22px;font-weight:900;color:var(--teal);margin:12px 0">${esc(v.ar||"—")}</div>
+      ${v.ex?`<div class="hint" style="direction:ltr;text-align:left;line-height:1.9">${esc(v.ex)}</div>`:""}
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+        <button class="btn primary sm" data-act="speakWord" data-word="${esc(v.word)}">🔊 اسمع النطق</button>
+        <button class="btn ghost sm" data-act="saveWord" data-word="${esc(v.word)}">⭐ احفظ الكلمة</button>
+        ${v.unit?`<button class="btn ghost sm" data-act="openVocab" data-u="${v.unit}">🧩 مفردات الوحدة</button>`:""}
+      </div>
+    </div>
+    <div class="card"><h3>🧰 أدوات لغوية</h3>
+      <div class="tools-grid" style="padding:0">
+        <button class="tool-btn" data-act="openDictionary"><span class="ico">📚</span><div class="t">القاموس الناطق</div><div class="s">ابحث عن أي كلمة</div></button>
+        <button class="tool-btn" data-act="openGrammarRef"><span class="ico">📐</span><div class="t">مرجع القواعد</div><div class="s">كل القواعد بالعربية</div></button>
+        <button class="tool-btn" data-act="openRefs"><span class="ico">🗂️</span><div class="t">المراجع اللغوية</div><div class="s">أفعال وتعبيرات</div></button>
+        <button class="tool-btn" data-act="openFeatures"><span class="ico">✨</span><div class="t">كل الميزات</div><div class="s">+100 ميزة</div></button>
+      </div>
+    </div>`;
+}
+function screenDictionary(){
+  const q=(cur.dictQ||"").trim().toLowerCase();
+  const seen=new Set(), items=[];
+  const addItem=(w,ar,ex,unit)=>{ const k=norm(w); if(!k||seen.has(k)) return; seen.add(k); items.push({w,ar,ex,unit}); };
+  for(const v of vocabAll){
+    if(items.length>=250) break;
+    if(!q || norm(v.word).includes(q) || String(v.ar||"").includes(q) || String(v.ex||"").toLowerCase().includes(q)) addItem(v.word,v.ar,v.ex,v.unit);
+  }
+  if(q){
+    for(const [w,ar] of Object.entries(OFFLINE_DICT)){
+      if(items.length>=250) break;
+      if(w.includes(q) || String(ar).includes(q)) addItem(w,ar,"",null);
+    }
+  }
+  return `
+    <div class="page-head"><button class="back" data-act="home">←</button><h2>📚 القاموس الناطق</h2><span class="tag">${items.length}</span></div>
+    <div class="card"><input class="input" id="dictSearch" placeholder="ابحث بالإنكليزية أو العربية..." value="${esc(cur.dictQ||"")}" style="direction:ltr;text-align:left"></div>
+    <div class="card">
+      ${items.map(v=>`<div class="kv" style="gap:8px">
+        <span style="direction:ltr;font-weight:800;cursor:pointer" data-act="speakWord" data-word="${esc(v.w)}">${esc(v.w)} 🔊</span>
+        <b style="flex:1;text-align:left">${esc(v.ar||"—")}</b>
+        <button class="btn ghost sm" data-act="saveWord" data-word="${esc(v.w)}" title="حفظ">⭐</button>
+      </div>${v.ex?`<div class="hint" style="direction:ltr;text-align:left;margin:-4px 0 8px;font-size:11px">${esc(v.ex)}</div>`:""}`).join("") || '<div class="hint">لا توجد نتائج.</div>'}
+    </div>`;
+}
+function screenGrammar(){
+  const sel=+cur.gUnit||1;
+  const rules=GRAMMAR_RULES[String(sel)]||[];
+  return `
+    <div class="page-head"><button class="back" data-act="home">←</button><h2>📐 مرجع القواعد</h2></div>
+    <div class="banner">📐 شرح مبسط لكل قواعد الوحدات الاثنتي عشرة، مع أمثلة وتدريب فوري.</div>
+    <div style="padding:0 16px 10px;display:flex;gap:6px;flex-wrap:wrap">
+      ${UNITS.map(u=>`<button class="btn ${u.n===sel?"primary":"ghost"} sm" data-act="gSel" data-u="${u.n}">${u.n}</button>`).join("")}
+    </div>
+    ${rules.map(r=>`<div class="reading-item">
+      <div class="ri-title">${esc(r.t)}</div>
+      <div class="ri-title-ar">${esc(r.ar)}</div>
+      <div class="hint" style="direction:ltr;text-align:left;margin:6px 0"><b>Form:</b> ${esc(r.form)}</div>
+      <div class="hint" style="direction:ltr;text-align:left">${(r.ex||[]).map(e=>`• ${esc(e)} <button class="btn ghost sm" data-act="speakWord" data-word="${esc(e)}">🔊</button>`).join("<br>")}</div>
+      ${r.tip?`<div class="hint" style="margin-top:6px">💡 ${esc(r.tip)}</div>`:""}
+    </div>`).join("")}
+    <div style="padding:0 16px 18px"><button class="btn primary block" data-act="practiceGrammar" data-u="${sel}">📝 ابدأ تمرين القواعد للوحدة ${sel}</button></div>`;
+}
+const AFFIXES=[
+ {a:"un-",m:"نفي: unhappy = غير سعيد، unfair = غير عادل"},
+ {a:"in- / im- / il- / ir-",m:"نفي: incorrect، impossible، illegal، irregular"},
+ {a:"dis-",m:"نفي/عكس: disagree، disappear"},
+ {a:"re-",m:"إعادة: rewrite، rebuild، reconsider"},
+ {a:"pre-",m:"قبل: preview، predict، prepare"},
+ {a:"post-",m:"بعد: postwar، postpone"},
+ {a:"over-",m:"زيادة: overwork، overcome"},
+ {a:"under-",m:"نقص: underestimate، underpaid"},
+ {a:"mis-",m:"خطأ: misunderstand، mislead"},
+ {a:"co-",m:"مع: cooperate، coexist"},
+ {a:"-tion / -sion",m:"اسم: education، decision"},
+ {a:"-ment",m:"اسم: government، development"},
+ {a:"-ness",m:"اسم: happiness، kindness"},
+ {a:"-ity",m:"اسم: ability، equality"},
+ {a:"-er / -or",m:"فاعل: teacher، actor"},
+ {a:"-ist",m:"شخص: scientist، artist"},
+ {a:"-ful",m:"صفة: helpful، powerful"},
+ {a:"-less",m:"بدون: hopeless، careless"},
+ {a:"-ous",m:"صفة: famous، dangerous"},
+ {a:"-ive",m:"صفة: active، creative"},
+ {a:"-able / -ible",m:"قابل لـ: readable، visible"},
+ {a:"-al",m:"صفة: national، cultural"},
+ {a:"-ly",m:"ظرف: quickly، beautifully"},
+ {a:"-ify",m:"فعل: simplify، beautify"},
+ {a:"-ize / -ise",m:"فعل: organize، realise"},
+ {a:"-en",m:"فعل: strengthen، widen"},
+];
+function screenRefs(){
+  const tab=cur.refTab||"verbs";
+  const tabs=[["verbs","الأفعال الشاذة"],["phrasal","الأفعال المركبة"],["idioms","التعابير"],["collocations","المتلازمات"],["families","عائلات الكلمات"],["affixes","السوابق واللواحق"]];
+  let body="";
+  if(tab==="verbs") body=(WORD_REF.irregular||[]).map(v=>`<div class="kv"><span style="direction:ltr;font-weight:700" data-act="speakWord" data-word="${esc(v.base)}">${esc(v.base)} 🔊</span><b style="direction:ltr">${esc(v.past)} · ${esc(v.pp)}</b><span class="muted" style="width:70px;text-align:left">${esc(v.ar)}</span></div>`).join("");
+  else if(tab==="phrasal") body=(WORD_REF.phrasal||[]).map(v=>`<div class="kv"><span style="direction:ltr;font-weight:700" data-act="speakWord" data-word="${esc(v.en)}">${esc(v.en)} 🔊</span><b>${esc(v.ar)}</b></div>`).join("");
+  else if(tab==="idioms") body=(WORD_REF.idioms||[]).map(v=>`<div class="kv"><span style="direction:ltr;font-weight:700" data-act="speakWord" data-word="${esc(v.en)}">${esc(v.en)} 🔊</span><b>${esc(v.ar)}</b></div>`).join("");
+  else if(tab==="collocations") body=(WORD_REF.collocations||[]).map(v=>`<div class="kv"><span style="direction:ltr;font-weight:700">${esc(v.en)}</span><b>${esc(v.ar)}</b></div>`).join("");
+  else if(tab==="families") body=(WORD_REF.families||[]).map(v=>`<div class="kv"><span style="direction:ltr;font-weight:700">${esc(v.verb)}</span><b style="direction:ltr">${esc(v.noun)} · ${esc(v.adj)} ${v.adv&&v.adv!=="—"?"· "+esc(v.adv):""}</b></div>`).join("");
+  else body=AFFIXES.map(v=>`<div class="kv"><span style="direction:ltr;font-weight:800;min-width:110px">${esc(v.a)}</span><b style="font-weight:600;font-size:12px;text-align:left;flex:1">${esc(v.m)}</b></div>`).join("");
+  return `
+    <div class="page-head"><button class="back" data-act="home">←</button><h2>🗂️ المراجع اللغوية</h2></div>
+    <div style="padding:0 16px 10px;display:flex;gap:6px;flex-wrap:wrap">
+      ${tabs.map(([k,t])=>`<button class="btn ${tab===k?"primary":"ghost"} sm" data-act="refTab" data-ref="${k}">${t}</button>`).join("")}
+    </div>
+    <div class="card">${body||'<div class="hint">لا توجد بيانات.</div>'}</div>`;
+}
+let pomo={secs:25*60,left:25*60,running:false,timer:null};
+function pomoRender(){
+  const el=document.getElementById("pomoTime");
+  if(el){ const m=Math.floor(pomo.left/60), sec=pomo.left%60; el.textContent=String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0"); }
+}
+function pomoToggle(){
+  if(pomo.running){
+    pomo.running=false; clearInterval(pomo.timer); pomo.timer=null;
+  } else {
+    pomo.running=true;
+    pomo.timer=setInterval(()=>{
+      pomo.left=Math.max(0,pomo.left-1); pomoRender();
+      if(pomo.left===0){
+        clearInterval(pomo.timer); pomo.timer=null; pomo.running=false;
+        toast("⏰ انتهى وقت التركيز! خذ استراحة قصيرة.");
+        try{ speak("Great job! Take a short break."); }catch(e){}
+      }
+    },1000);
+  }
+  renderScreen();
+}
+function pomoReset(){ pomo.running=false; clearInterval(pomo.timer); pomo.timer=null; pomo.left=pomo.secs; renderScreen(); }
+function screenStudy(){
+  const unit=cur.unit||1;
+  const note=(pref.notes&&pref.notes[unit])||"";
+  const goal=pref.weeklyGoal||150;
+  const kOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  let week=0; const cal=[]; const now=new Date();
+  for(let i=27;i>=0;i--){
+    const d=new Date(now); d.setDate(now.getDate()-i);
+    const x=(me.dailyXP&&me.dailyXP[kOf(d)])||0;
+    if(i<7) week+=x;
+    cal.push({x,d:d.getDate(),today:i===0});
+  }
+  const m=Math.floor(pomo.left/60), sec=pomo.left%60;
+  return `
+    <div class="page-head"><button class="back" data-act="home">←</button><h2>🧰 مركز الدراسة</h2></div>
+    <div class="card"><h3 style="margin-top:0">⏱️ مؤقت التركيز (بومودورو)</h3>
+      <div id="pomoTime" style="font-size:42px;font-weight:900;text-align:center;direction:ltr;color:var(--teal);letter-spacing:2px">${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}</div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px">
+        <button class="btn ${pomo.running?"amber":"primary"} sm" data-act="pomoToggle">${pomo.running?"⏸ إيقاف مؤقت":"▶ ابدأ التركيز"}</button>
+        <button class="btn ghost sm" data-act="pomoReset">↻ إعادة</button>
+        <button class="btn ghost sm" data-act="pomoSet" data-min="25">25 د</button>
+        <button class="btn ghost sm" data-act="pomoSet" data-min="15">15 د</button>
+        <button class="btn ghost sm" data-act="pomoSet" data-min="5">5 د</button>
+      </div>
+      <div class="hint" style="text-align:center;margin-top:8px">ركز 25 دقيقة ثم استرح 5 دقائق — تقنية مثبتة للدراسة.</div>
+    </div>
+    <div class="card"><h3 style="margin-top:0">🎯 الهدف الأسبوعي</h3>
+      <div class="hint">جمعت ${week} / ${goal} XP خلال آخر 7 أيام</div>
+      <div class="prog" style="margin:8px 0"><div style="width:${Math.min(100,Math.round(week/Math.max(1,goal)*100))}%"></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${[100,150,250,400].map(g=>`<button class="btn ${goal===g?"primary":"ghost"} sm" data-act="setWeekGoal" data-goal="${g}">${g} XP</button>`).join("")}
+      </div>
+    </div>
+    <div class="card"><h3 style="margin-top:0">🗓️ تقويم النشاط (28 يوماً)</h3>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;direction:ltr">
+        ${cal.map(d=>`<div style="aspect-ratio:1;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:800;background:${d.x>0?"#16a34a":(d.today?"#bfdbfe":"#f1f5f9")};color:${d.x>0?"#fff":"#475569"}" title="${d.x} XP">${d.d}</div>`).join("")}
+      </div>
+      <div class="hint" style="margin-top:8px">الأيام الخضراء = أيام درست فيها.</div>
+    </div>
+    <div class="card"><h3 style="margin-top:0">📝 ملاحظاتي — الوحدة ${unit}</h3>
+      <textarea class="input" id="studyNotes" rows="5" placeholder="اكتب ملاحظاتك هنا...">${esc(note)}</textarea>
+      <div class="hint" style="margin-top:6px">تُحفظ تلقائياً على جهازك.</div>
+    </div>
+    <div class="card"><h3 style="margin-top:0">🤝 تحدي الصف</h3>
+      <div class="hint">صفّك: <b>${esc(me.classCode||"—")}</b> — تنافس مع زملائك في لوحة المتصدرين واكسب أعلى XP.</div>
+      <button class="btn primary sm" style="margin-top:10px" data-act="openLeaders">🏆 عرض لوحة المتصدرين</button>
+    </div>
+    <div class="card"><h3 style="margin-top:0">♿ خيارات الوصول</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ${pref.contrast?"primary":"ghost"} sm" data-act="toggleContrast">${pref.contrast?"✅ تباين عالٍ":"🔆 تباين عالٍ"}</button>
+        <button class="btn ghost sm" data-act="fontSize">🔤 حجم الخط</button>
+        <button class="btn ghost sm" data-act="toggleDark">🌙 الوضع الليلي</button>
+      </div>
+    </div>`;
+}
+function screenFeatures(){
+  const groups={};
+  for(const f of FEATURES){ (groups[f.c]=groups[f.c]||[]).push(f); }
+  return `
+    <div class="page-head"><button class="back" data-act="home">←</button><h2>✨ الميزات الاحترافية</h2><span class="tag">${FEATURES.length}</span></div>
+    <div class="banner">✨ ${FEATURES.length} ميزة تعليمية وتقنية داخل التطبيق — كلها تعمل من بيانات الكتابين.</div>
+    ${Object.entries(groups).map(([c,list])=>`<div class="card">
+      <h3 style="margin-top:0">${esc(c)} <span class="pill">${list.length}</span></h3>
+      ${list.map(f=>`<div class="kv"><span>✅ ${esc(f.n)}</span><span class="muted" style="font-size:11px;max-width:55%;text-align:left">${esc(f.d)}</span></div>`).join("")}
+    </div>`).join("")}`;
 }
 function screenGlossary(){
   const q=(cur.glossQ||"").toLowerCase();
@@ -1080,6 +1419,19 @@ document.addEventListener("click",e=>{
       if(g==="truefalse") startQuiz(null,{count:10,mode:"tf",skill:"reading"});
       if(g==="vocabquiz") startVocabQuiz();
       if(g==="cloze") startClozeQuiz();
+      if(g==="synonyms") startSynonymQuiz();
+      if(g==="antonyms") startAntonymQuiz();
+      if(g==="prepositions") startTagQuiz("preposition","🔗 حروف الجر");
+      if(g==="articles") startTagQuiz("article","🅰️ أدوات التعريف");
+      if(g==="conditionals") startConditionalsQuiz();
+      if(g==="passive") startPassiveQuiz();
+      if(g==="reported") startReportedQuiz();
+      if(g==="families") startTagQuiz("word family","🌳 عائلات الكلمات");
+      if(g==="oddone") startTagQuiz("odd one out","🎯 الكلمة الشاذة");
+      if(g==="translation") startTranslationQuiz();
+      if(g==="dictation") startDictation();
+      if(g==="wordoftheday") go("word");
+      if(g==="maze") startQuiz(null,{count:10,mode:"maze",title:"🌀 المتاهة اللغوية"});
     },
     qSpeak:()=>{ if(quiz&&quiz.items[quiz.idx]) speak(quiz.items[quiz.idx].text); },
     qSpeakWord:()=>{ if(quiz&&quiz.items[quiz.idx]?.listenWord) speak(quiz.items[quiz.idx].listenWord); },
@@ -1101,9 +1453,24 @@ document.addEventListener("click",e=>{
     openStudyPlan:()=>go("plan"),
     openCertificate:()=>go("certificate"),
     openGlossary:()=>go("glossary"),
+    openDictionary:()=>go("dict"),
+    openGrammarRef:()=>go("grammar"),
+    openRefs:()=>go("refs"),
+    openFeatures:()=>go("features"),
+    openStudy:()=>go("study"),
+    openLeaders:()=>go("leaders"),
+    pomoToggle:()=>pomoToggle(),
+    pomoReset:()=>pomoReset(),
+    pomoSet:()=>{ clearInterval(pomo.timer); pomo.running=false; pomo.secs=(+t.dataset.min||25)*60; pomo.left=pomo.secs; renderScreen(); },
+    setWeekGoal:()=>{ setPref({weeklyGoal:+t.dataset.goal||150}); toast("تم تحديد الهدف الأسبوعي"); renderScreen(); },
+    toggleContrast:()=>{ setPref({contrast:!pref.contrast}); toast(pref.contrast?"تم تفعيل التباين العالي":"تم إيقاف التباين العالي"); renderScreen(); },
+    gSel:()=>{ cur.gUnit=u; renderScreen(); },
+    refTab:()=>{ cur.refTab=t.dataset.ref||"verbs"; renderScreen(); },
+    practiceGrammar:()=>startQuiz(u,{skill:"grammar",count:10}),
+    saveWord:()=>{ const w=t.dataset.word; if(!w) return; if(!me.glossary) me.glossary=[]; if(!me.glossary.includes(w)) me.glossary.push(w); saveLocal(); try{syncStudent();}catch(e){} toast("⭐ تم حفظ الكلمة"); },
     shareProgress:()=>shareProgress(),
     resumeStudy:()=>{ const u=UNITS.find(x=>pct(x.n)<100)||UNITS[0]; go("unit",u.n); },
-    wordOfDay:()=>{ const v=vocabAll[Math.floor(Math.random()*vocabAll.length)]; if(!v) return toast("لا توجد مفردات"); alert(`${v.word}\n\nالعربية: ${v.ar||"-"}\nEnglish: ${v.en|| (v.syn||[]).join(", ")||"-"}`); speak(v.word); },
+    wordOfDay:()=>go("word"),
     scrPick:()=>{ if(!scramble) return; const item=scramble.pool.find(x=>x.id===t.dataset.id); if(item && !scramble.picked.some(p=>p.id===item.id)){ scramble.picked.push(item); render(); } },
     scrUndo:()=>{ if(scramble){ scramble.picked.pop(); scramble.done=false; render(); } },
     scrReset:()=>{ if(scramble){ scramble.picked=[]; scramble.done=false; render(); } },
@@ -1154,6 +1521,15 @@ document.addEventListener("input",e=>{
     const pos=e.target.selectionStart;
     render();
     const inp=$("#glossSearch"); if(inp){ inp.focus(); inp.setSelectionRange(pos,pos); }
+  }
+  if(e.target && e.target.id==="studyNotes"){
+    pref.notes=pref.notes||{}; pref.notes[cur.unit||1]=e.target.value; savePref(pref);
+  }
+  if(e.target && e.target.id==="dictSearch"){
+    cur.dictQ=e.target.value;
+    const pos=e.target.selectionStart;
+    renderScreen();
+    const inp=$("#dictSearch"); if(inp){ inp.focus(); inp.setSelectionRange(pos,pos); }
   }
 });
 
@@ -1232,7 +1608,10 @@ function spellUnpick(slot){
 }
 
 /* ======================= نطق ======================= */
+const FEMALE_VOICE_RE=/female|woman|hazel|zira|aria|jenny|michelle|sonia|samantha|victoria|karen|moira|tessa|fiona|serena|allison|ava|susan|kate|libby|natasha|emma|olivia|sophie|amelie|google uk english female|google us english/i;
+const MALE_VOICE_RE=/\bmale\b|\bman\b|david|mark|george|daniel|alex|fred|tom|james|guy|ryan|brian|arthur|oliver|google uk english male/i;
 function ttsRate(){ const r=+(config.ttsRate||0.85); return Math.min(1.4, Math.max(0.5, r||0.85)); }
+function ttsGender(){ return String(config.ttsGender||"female").toLowerCase(); }
 function ttsVoice(){
   const voices=speechSynthesis?.getVoices?.()||[];
   const want=(config.ttsVoice||"").toLowerCase();
@@ -1242,11 +1621,14 @@ function ttsVoice(){
     const partial=voices.find(v=>v.name.toLowerCase().includes(want));
     if(partial) return partial;
   }
-  return voices.find(v=>/^en-GB/i.test(v.lang))
-      || voices.find(v=>/^en[-_]/i.test(v.lang))
-      || voices.find(v=>/english/i.test(v.name)&&/gb|uk|brit/i.test(v.name))
-      || voices.find(v=>/^en/i.test(v.lang))
-      || voices[0] || null;
+  const en=voices.filter(v=>/^en/i.test(v.lang));
+  const g=ttsGender();
+  const female=en.find(v=>FEMALE_VOICE_RE.test(v.name)&&!MALE_VOICE_RE.test(v.name));
+  const male=en.find(v=>MALE_VOICE_RE.test(v.name));
+  const gb=en.find(v=>/^en-GB/i.test(v.lang)) || en.find(v=>/^en[-_]/i.test(v.lang));
+  if(g==="female" && female) return female;
+  if(g==="male" && male) return male;
+  return gb || female || male || en[0] || voices[0] || null;
 }
 function loadVoices(){
   try{ window.speechSynthesis?.getVoices?.(); }catch{}
@@ -1272,8 +1654,13 @@ function ensureResponsiveVoice(){
   return rvLoading;
 }
 function rvVoiceName(){
-  return config.rvVoice || (String(config.ttsLang||"en-GB").toLowerCase().startsWith("en-us") ? "US English Female" : "UK English Female");
+  if(config.rvVoice) return config.rvVoice;
+  const g=ttsGender();
+  const us=String(config.ttsLang||"en-GB").toLowerCase().startsWith("en-us");
+  if(g==="male") return us?"US English Male":"UK English Male";
+  return us?"US English Female":"UK English Female";
 }
+function ttsProvider(){ return String(config.ttsProvider||"webspeech").toLowerCase(); }
 function speakWithRV(text){
   if(!window.responsiveVoice) return false;
   try{
@@ -1285,7 +1672,7 @@ function speakWithRV(text){
 function speak(word){
   if(pref.sound===false) return;
   if(!word){ return; }
-  if(config.useResponsiveVoice){
+  if(config.useResponsiveVoice || ttsProvider()==="responsivevoice" || (ttsProvider()==="auto" && !window.speechSynthesis)){
     ensureResponsiveVoice().then(ok=>{ if(!(ok && speakWithRV(word))) speakWeb(word); });
     return;
   }
@@ -1306,7 +1693,7 @@ function speakStop(){ try{ speechSynthesis?.cancel(); }catch(e){} try{ window.re
 function speakText(text){
   if(pref.sound===false) return;
   if(!text) return;
-  if(config.useResponsiveVoice){
+  if(config.useResponsiveVoice || ttsProvider()==="responsivevoice" || (ttsProvider()==="auto" && !window.speechSynthesis)){
     ensureResponsiveVoice().then(ok=>{ if(!(ok && speakWithRV(text))) speakTextWeb(text); });
     return;
   }

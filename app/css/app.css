@@ -172,3 +172,14 @@ kbd{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:1px 5p
 .tab-btn .tmeta{display:block;color:var(--muted);font-size:.82rem;font-weight:600;margin-top:4px}
 .lesson-title{font-size:1.35rem;font-weight:900;color:var(--secondary);margin:6px 0 14px}
 .tasks-progress-card .progress{height:10px}
+
+/* ==== إمكانية الوصول: حجم الخط / التباين / الوضع الليلي ==== */
+body[data-font="sm"] #screen{zoom:.92}
+body[data-font="lg"] #screen{zoom:1.1}
+body[data-contrast="high"]{--text:#000;--muted:#1f2937;--border:#000;--line:#000}
+body[data-contrast="high"] .card,body[data-contrast="high"] .reading-item,body[data-contrast="high"] .act{border:2px solid #000!important}
+body[data-contrast="high"] .hint{color:#111!important}
+body.dark{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--border:#334155;--line:#334155;--teal-l:#1e3a8a;--primary-light:#1e3a8a}
+body.dark .card,body.dark .reading-item,body.dark .act{background:#1e293b;color:#e2e8f0}
+body.dark .hint,body.dark .muted{color:#94a3b8}
+body.dark .input,body.dark textarea,body.dark input{background:#0f172a;color:#e2e8f0;border-color:#334155}

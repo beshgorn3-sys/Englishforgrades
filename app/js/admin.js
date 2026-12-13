@@ -6,6 +6,11 @@ import {
 import {
   UNITS, VOCAB_SEED, QUESTIONS_SEED, GAMES, DEFAULT_CONFIG
 } from "./data.js";
+import { VOCAB_EXTRA, QUESTIONS_EXTRA, PRO_GAMES, FEATURES } from "./data_pro.js";
+
+const GAMES_ALL=[...GAMES,...PRO_GAMES];
+const VOCAB_ALL=[...VOCAB_SEED,...VOCAB_EXTRA];
+const QUESTIONS_ALL=[...QUESTIONS_SEED,...QUESTIONS_EXTRA];
 
 /* ======================= أدوات ======================= */
 const $ = s=>document.querySelector(s), $$ = s=>[...document.querySelectorAll(s)];
@@ -108,7 +113,9 @@ async function loadAll(){
   const cfg=results[4].find(x=>x.id==="app");
   state.settings={...DEFAULT_CONFIG,...(cfg||{})};
   const gm=results[4].find(x=>x.id==="games");
-  state.games=gm?{...gm}:Object.fromEntries(GAMES.map(g=>[g.id,true]));
+  state.games=gm?{...gm}:Object.fromEntries(GAMES_ALL.map(g=>[g.id,true]));
+  const nf=results[4].find(x=>x.id==="notifications");
+  state.notifs=(nf&&Array.isArray(nf.items))?nf.items:[];
   state.units=UNITS;
 }
 
@@ -203,11 +210,37 @@ function viewControl(){
         <button class="btn primary sm" style="margin-top:9px" id="saveMaint">حفظ</button>
       </div></div>
     </div>
+    <div class="card" style="margin-top:14px"><div class="pad"><h3>🔔 إشعارات الطلاب</h3>
+      <p class="tiny muted" style="margin-top:-4px">كل سطر إشعار بصيغة: <b>العنوان | النص</b>. تظهر في جرس الإشعارات داخل التطبيق.</p>
+      <textarea class="input" id="notifItems" rows="4" placeholder="مرحباً | أهلاً بكم في Emar Quest">${esc((state.notifs||[]).map(n=>`${n.title||""} | ${n.body||""}`).join("\n"))}</textarea>
+      <div style="margin-top:9px"><button class="btn primary sm" id="saveNotifs">حفظ الإشعارات</button></div>
+    </div></div>
     <div class="grid cards-2" style="margin-top:14px">
       <div class="card"><div class="pad"><h3>إعدادات الصوت (النطق)</h3>
         <p class="tiny muted" style="margin-top:-4px">يتحكم هذا بالإعداد الافتراضي لنطق الكلمات وقراءة النص للطلاب (يمكن للمتصفح أن يختلف حسب الجهاز).</p>
-        <div class="field"><label>الصوت المفضل</label>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
+          <div class="field"><label>مزوّد الصوت</label>
+            <select class="select" id="ttsProvider">
+              <option value="webspeech" ${(s.ttsProvider||"webspeech")==="webspeech"?"selected":""}>صوت المتصفح (Web Speech)</option>
+              <option value="responsivevoice" ${s.ttsProvider==="responsivevoice"?"selected":""}>ResponsiveVoice (أصوات احترافية)</option>
+              <option value="auto" ${s.ttsProvider==="auto"?"selected":""}>تلقائي (الأفضل المتاح)</option>
+            </select>
+          </div>
+          <div class="field"><label>نوع الصوت</label>
+            <select class="select" id="ttsGender">
+              <option value="female" ${(s.ttsGender||"female")==="female"?"selected":""}>👩 أنثى (موصى به)</option>
+              <option value="male" ${s.ttsGender==="male"?"selected":""}>👨 ذكر</option>
+              <option value="any" ${s.ttsGender==="any"?"selected":""}>🎙️ أي صوت</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>الصوت المفضل (Web Speech)</label>
           <select class="select" id="ttsVoice"><option value="">تلقائي (أفضل صوت إنكليزي)</option></select>
+        </div>
+        <div class="field"><label>صوت ResponsiveVoice</label>
+          <select class="select" id="rvVoice">
+            ${["UK English Female","US English Female","Australian Female","UK English Male","US English Male","Indian English Female"].map(v=>`<option value="${v}" ${((s.rvVoice||"UK English Female")===v)?"selected":""}>${v}</option>`).join("")}
+          </select>
         </div>
         <div class="field"><label>سرعة القراءة: <b id="ttsRateVal">${esc(String(s.ttsRate||0.85))}</b></label>
           <input type="range" id="ttsRate" min="0.5" max="1.3" step="0.05" value="${esc(String(s.ttsRate||0.85))}" style="width:100%">
@@ -215,8 +248,9 @@ function viewControl(){
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn primary sm" id="saveTts">حفظ إعدادات الصوت</button>
           <button class="btn ghost sm" id="testTts">🔊 تجربة</button>
+          <button class="btn ghost sm" id="testFemale">👩 تجربة صوت نسائي</button>
         </div>
-        <div class="hint" id="ttsHint">سيتم تطبيق الإعداد عند الطلاب عند فتح التطبيق/تحديثه.</div>
+        <div class="hint" id="ttsHint">سيتم تطبيق الإعداد عند الطلاب عند فتح التطبيق/تحديثه. اختر «ResponsiveVoice» لضمان صوت نسائي ثابت على كل الأجهزة.</div>
       </div></div>
       <div class="card"><div class="pad"><h3>إعدادات اختبار القراءة</h3>
         <div class="field"><label>عدد أسئلة اختبار النص للطالب</label>
@@ -364,7 +398,7 @@ function viewGames(){
   return `
     <div class="banner">تعطيل لعبة يخفيها من واجهة الطالب دون حذف بياناتها.</div>
     <div class="grid cards-3">
-      ${GAMES.map(g=>`<div class="card"><div class="pad">
+      ${GAMES_ALL.map(g=>`<div class="card"><div class="pad">
         <div style="display:flex;gap:10px;align-items:flex-start"><div style="font-size:24px">🎮</div>
         <div style="flex:1"><b>${esc(g.name)}</b><div class="tiny muted">${esc(g.desc)}</div></div>
         <label class="switch"><input type="checkbox" data-game="${g.id}" ${state.games[g.id]!==false?"checked":""}><span></span></label></div>
@@ -377,7 +411,7 @@ function viewSettings(){
   return `
     <div class="grid cards-2">
       <div class="card"><div class="pad"><h3>تهيئة المحتوى</h3>
-        <p class="hint" style="margin:0 0 12px">يكتب إلى Firestore: 12 وحدة، ${VOCAB_SEED.length} كلمة، ${QUESTIONS_SEED.length} سؤالاً — دون حذف أي شيء ودون تغيير إعداداتك الحالية.</p>
+        <p class="hint" style="margin:0 0 12px">يكتب إلى Firestore: 12 وحدة، ${VOCAB_ALL.length} كلمة، ${QUESTIONS_ALL.length} سؤالاً (المحتوى الأساسي + الموسّع من الكتابين) — دون حذف أي شيء.</p>
         <button class="btn primary" id="seedBtn">⬆ استيراد المحتوى الأساسي</button>
       </div></div>
       <div class="card"><div class="pad"><h3>الحالة</h3>
@@ -420,13 +454,18 @@ async function wipeAll(extra=[]){
 }
 
 async function seedAll(withConfig=false){
-  const b=writeBatch(db);
-  if(withConfig) b.set(doc(db,"config","app"),{...DEFAULT_CONFIG});
-  b.set(doc(db,"config","games"),Object.fromEntries(GAMES.map(g=>[g.id,true])),{merge:true});
-  UNITS.forEach((u,i)=>b.set(doc(db,"units","u"+u.n),{...u,id:"u"+u.n,order:i+1}));
-  VOCAB_SEED.forEach((v,i)=>b.set(doc(db,"vocab","v"+(i+1)),{...v,id:"v"+(i+1)}));
-  QUESTIONS_SEED.forEach((q,i)=>b.set(doc(db,"questions","q"+(i+1)),{...q,id:"q"+(i+1)}));
-  await b.commit();
+  // Firestore allows max 500 writes per batch → split into chunks of 400
+  const ops=[];
+  if(withConfig) ops.push(["config","app",{...DEFAULT_CONFIG},false]);
+  ops.push(["config","games",Object.fromEntries(GAMES_ALL.map(g=>[g.id,true])),true]);
+  UNITS.forEach((u,i)=>ops.push(["units","u"+u.n,{...u,id:"u"+u.n,order:i+1},true]));
+  VOCAB_ALL.forEach((v,i)=>ops.push(["vocab","v"+(i+1),{...v,id:"v"+(i+1)},true]));
+  QUESTIONS_ALL.forEach((q,i)=>ops.push(["questions","q"+(i+1),{...q,id:"q"+(i+1)},true]));
+  for(let i=0;i<ops.length;i+=400){
+    const b=writeBatch(db);
+    for(const [col,id,obj,merge] of ops.slice(i,i+400)) b.set(doc(db,col,id),obj,{merge});
+    await b.commit();
+  }
 }
 
 /* ======================= ربط الأحداث ======================= */
@@ -452,27 +491,66 @@ function bindControl(){
   $("#saveCode").onclick=()=>{ const v=$("#codeVal").value.trim(); if(v.length<4) return toast("الرمز قصير"); patchCfg({accessCode:v}); toast("تم تحديث الرمز"); };
   $("#saveAnnounce").onclick=()=>{ patchCfg({announcement:$("#announce").value.trim()}); toast("تم الحفظ"); };
   $("#saveMaint").onclick=()=>{ patchCfg({maintenanceMsg:$("#maintMsg").value.trim()}); toast("تم الحفظ"); };
+  $("#saveNotifs") && ($("#saveNotifs").onclick=async()=>{
+    const lines=$("#notifItems").value.split("\n").map(x=>x.trim()).filter(Boolean);
+    const items=lines.map((l,i)=>{
+      const parts=l.split("|");
+      const title=(parts[0]||"").trim();
+      const body=parts.slice(1).join("|").trim();
+      return {id:"n"+Date.now()+"_"+i,title,body,time:new Date().toISOString()};
+    }).filter(x=>x.title||x.body);
+    try{
+      await setDoc(doc(db,"config","notifications"),{items},{merge:false});
+      state.notifs=items;
+      toast("تم حفظ الإشعارات ✅");
+    }catch(e){ toast("خطأ حفظ: "+e.message); }
+  });
 
   // TTS
   const voiceSel=$("#ttsVoice"), rateEl=$("#ttsRate"), rateVal=$("#ttsRateVal");
+  const providerSel=$("#ttsProvider"), genderSel=$("#ttsGender"), rvSel=$("#rvVoice");
+  const FEMALE_RE=/female|woman|زينب|hazel|zira|aria|jenny|michelle|sonia|samantha|victoria|karen|moira|tessa|fiona|serena|allison|ava|susan|kate|libby|natasha|emma|olivia|sophie|amelie|google uk english female|google us english/i;
+  const MALE_RE=/\bmale\b|\bman\b|david|mark|george|daniel|alex|fred|tom|james|guy|ryan|brian|arthur|oliver|google uk english male/i;
+  function sortVoices(list){ return list.slice().sort((a,b)=>a.name.localeCompare(b.name)); }
   function fillVoices(){
     if(!voiceSel || !window.speechSynthesis) return;
-    const voices=speechSynthesis.getVoices()||[];
+    const voices=(speechSynthesis.getVoices()||[]).filter(v=>/^en/i.test(v.lang));
     const wanted=state.settings.ttsVoice||"";
-    const en=voices.filter(v=>/^en/i.test(v.lang));
-    const rest=voices.filter(v=>!/^en/i.test(v.lang));
-    const opts=[`<option value="">تلقائي (أفضل صوت إنكليزي)</option>`]
-      .concat(en.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`))
-      .concat(rest.length?['<option disabled>──────────</option>']:[].concat([]))
-      .concat(rest.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`));
+    const females=sortVoices(voices.filter(v=>FEMALE_RE.test(v.name)&&!MALE_RE.test(v.name)));
+    const males=sortVoices(voices.filter(v=>MALE_RE.test(v.name)));
+    const other=sortVoices(voices.filter(v=>!FEMALE_RE.test(v.name)&&!MALE_RE.test(v.name)));
+    const g=(state.settings.ttsGender||"female");
+    const opts=[`<option value="">تلقائي (حسب نوع الصوت المختار)</option>`];
+    if(females.length) opts.push(`<option disabled>──── 👩 أصوات نسائية ────</option>`, ...females.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`));
+    if(males.length) opts.push(`<option disabled>──── 👨 أصوات ذكورية ────</option>`, ...males.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`));
+    if(other.length) opts.push(`<option disabled>──── 🎙️ أصوات أخرى ────</option>`, ...other.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`));
     voiceSel.innerHTML=opts.join("");
     if(wanted) voiceSel.value=wanted;
+    // quick fill: choose first female if gender=female and no selection
+    if(!wanted && g==="female" && females.length) voiceSel.value=females[0].name;
   }
   fillVoices();
   if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=fillVoices; }
+  if(genderSel) genderSel.onchange=()=>{ fillVoices(); };
   if(rateEl) rateEl.oninput=()=>{ if(rateVal) rateVal.textContent=(+rateEl.value).toFixed(2).replace(/\.00$/,".0").replace(/0$/,""); };
+  function pickVoiceFor(gender){
+    const voices=speechSynthesis.getVoices()||[];
+    const en=voices.filter(v=>/^en/i.test(v.lang));
+    const chosen=voiceSel&&voiceSel.value?en.find(v=>v.name===voiceSel.value):null;
+    if(chosen) return chosen;
+    if(gender==="female") return en.find(v=>FEMALE_RE.test(v.name)&&!MALE_RE.test(v.name)) || en.find(v=>/^en-GB/i.test(v.lang)) || en[0];
+    if(gender==="male") return en.find(v=>MALE_RE.test(v.name)) || en.find(v=>/^en-GB/i.test(v.lang)) || en[0];
+    return en.find(v=>/^en-GB/i.test(v.lang)) || en[0];
+  }
   $("#saveTts") && ($("#saveTts").onclick=async()=>{
-    await patchCfg({ttsVoice: voiceSel?voiceSel.value:"", ttsRate: rateEl?+rateEl.value:0.85, ttsLang:"en-GB"});
+    await patchCfg({
+      ttsProvider: providerSel?providerSel.value:"webspeech",
+      ttsGender: genderSel?genderSel.value:"female",
+      ttsVoice: voiceSel?voiceSel.value:"",
+      rvVoice: rvSel?rvSel.value:"UK English Female",
+      ttsRate: rateEl?+rateEl.value:0.85,
+      ttsLang:"en-GB"
+    });
     toast("تم حفظ إعدادات الصوت");
   });
   $("#saveReadingQCount") && ($("#saveReadingQCount").onclick=async()=>{
@@ -484,8 +562,25 @@ function bindControl(){
     if(!window.speechSynthesis) return toast("المتصفح لا يدعم النطق");
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance($("#ttsSample")?.value || "Hello");
-    const voices=speechSynthesis.getVoices()||[];
-    const v=voices.find(x=>x.name===(voiceSel?voiceSel.value:"")) || voices.find(x=>/^en-GB/i.test(x.lang)) || voices.find(x=>/^en/i.test(x.lang));
+    const v=pickVoiceFor(genderSel?genderSel.value:"female");
+    if(v) u.voice=v;
+    u.lang=(v&&v.lang)||"en-GB";
+    u.rate=rateEl?+rateEl.value:0.85;
+    speechSynthesis.speak(u);
+  });
+  $("#testFemale") && ($("#testFemale").onclick=()=>{
+    const g="female";
+    if(providerSel && providerSel.value==="responsivevoice"){
+      const src="https://code.responsivevoice.org/responsivevoice.js";
+      const go=()=>{ try{ responsiveVoice.speak($("#ttsSample")?.value||"Hello", rvSel?rvSel.value:"UK English Female", {rate: rateEl?+rateEl.value:0.85, pitch:1}); }catch(e){ toast("تعذر تشغيل ResponsiveVoice"); } };
+      if(window.responsiveVoice) go();
+      else { const sc=document.createElement("script"); sc.src=src; sc.onload=go; sc.onerror=()=>toast("تعذر تحميل ResponsiveVoice"); document.head.appendChild(sc); }
+      return;
+    }
+    if(!window.speechSynthesis) return toast("المتصفح لا يدعم النطق");
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance($("#ttsSample")?.value || "Hello");
+    const v=pickVoiceFor(g);
     if(v) u.voice=v;
     u.lang=(v&&v.lang)||"en-GB";
     u.rate=rateEl?+rateEl.value:0.85;

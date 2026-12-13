@@ -1,4 +1,4 @@
-const CACHE = 'emar-quest-v27';
+const CACHE = 'emar-quest-v28';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const ASSETS = [
   './js/app.js',
   './js/admin.js',
   './js/data.js',
+  './js/data_pro.js',
+  './js/dict.js',
   './js/firebase.js',
   './js/firebase-config.js',
   './assets/book-cover.jpg',
