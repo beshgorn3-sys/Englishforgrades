@@ -27,6 +27,7 @@ let config = { ...DEFAULT_CONFIG, ttsGender: "female" };
 let me = null, authUser = null, authPromise = null, authFailed = false, questions = [], booted = false, loggingIn = false;
 let cur = { screen: "home", unit: 1 };
 let curText = null, showAr = false, quiz = null, wordWord = "";
+let listenSeq = 0, listenTimer = null;
 
 const textsOf = u => READING_TEXTS[String(u)] || READING_TEXTS[u] || [];
 const allTexts = () => UNITS.flatMap(u => textsOf(u.n).map(t => ({ ...t, unit: u.n })));
@@ -131,7 +132,7 @@ async function logout() {
 
 /* ======================= تنقل ======================= */
 function go(screen, unit) {
-  speakStop();
+  stopListen();
   closeWord();
   $("#readingModal").classList.remove("on");
   $("#quiz").classList.remove("on");
@@ -416,9 +417,9 @@ function speakRV(text) {
     return true;
   } catch (e) { return false; }
 }
-function speakWeb(text, onend) {
+function speakWeb(text, onend, cancelFirst = true) {
   if (!window.speechSynthesis || !text) return false;
-  try { speechSynthesis.cancel(); } catch (e) {}
+  if (cancelFirst) { try { speechSynthesis.cancel(); } catch (e) {} }
   const u = new SpeechSynthesisUtterance(String(text));
   const v = ttsVoice();
   if (v) u.voice = v;
@@ -432,6 +433,9 @@ function speakWeb(text, onend) {
 }
 function speak(text) {
   if (!text) return;
+  // أي نطق مفرد (كلمة/سؤال) يلغي تسلسل استماع النص حتى لا يستأنف بعد الإلغاء
+  listenSeq++;
+  if (listenTimer) { clearInterval(listenTimer); listenTimer = null; }
   if (useRV()) {
     ensureRV().then(ok => { if (!(ok && speakRV(text))) speakWeb(text); });
   } else speakWeb(text);
@@ -458,32 +462,44 @@ function listenProgress(pct, label) {
   if (txt) txt.textContent = Math.round(pct) + "%";
   if (st && label) st.textContent = label;
 }
+/* إيقاف كامل: يمنع ردود onend/onerror من استئناف النطق بعد الإيقاف */
+function stopListen() {
+  listenSeq++;
+  if (listenTimer) { clearInterval(listenTimer); listenTimer = null; }
+  speakStop();
+  listenProgress(0, "⏹ تم الإيقاف");
+}
 function listenFull() {
   if (!curText?.text) return;
+  const seq = ++listenSeq;
+  if (listenTimer) { clearInterval(listenTimer); listenTimer = null; }
   speakStop();
   const chunks = chunkText(curText.text);
   listenProgress(0, "🎧 جارٍ الاستماع…");
   if (useRV()) {
     ensureRV().then(ok => {
+      if (seq !== listenSeq) return;
       if (ok && speakRV(curText.text)) {
         const secs = Math.max(3, Math.round(chunks.length * 1.8 / ttsRate()));
         let p = 0;
-        const tick = setInterval(() => {
+        listenTimer = setInterval(() => {
+          if (seq !== listenSeq) { clearInterval(listenTimer); listenTimer = null; return; }
           p = Math.min(100, p + 100 / (secs * 2));
           listenProgress(p);
-          if (p >= 100) clearInterval(tick);
+          if (p >= 100) { clearInterval(listenTimer); listenTimer = null; }
         }, 500);
-      } else webChunks(chunks);
+      } else webChunks(chunks, seq);
     });
-  } else webChunks(chunks);
+  } else webChunks(chunks, seq);
 }
-function webChunks(chunks) {
+function webChunks(chunks, seq) {
   let i = 0;
   const next = () => {
+    if (seq !== listenSeq) return;
     if (i >= chunks.length) { listenProgress(100, "✅ انتهى الاستماع"); return; }
     const piece = chunks[i++];
     listenProgress(i / chunks.length * 100, "🎧 جارٍ الاستماع…");
-    if (!speakWeb(piece, next)) listenProgress(100, "تعذّر تشغيل الصوت");
+    if (!speakWeb(piece, () => { if (seq === listenSeq) next(); }, false)) listenProgress(100, "تعذّر تشغيل الصوت");
   };
   next();
 }
@@ -623,9 +639,9 @@ function wireEvents() {
     else if (a === "goHome") go("home");
     else if (a === "openText") openText(b.dataset.tid);
     else if (a === "quizText") { closeWord(); startTextQuiz(b.dataset.tid); }
-    else if (a === "rdClose") { speakStop(); $("#readingModal").classList.remove("on"); }
+    else if (a === "rdClose") { stopListen(); $("#readingModal").classList.remove("on"); }
     else if (a === "rdListen") listenFull();
-    else if (a === "rdStop") { speakStop(); listenProgress(0, "⏹ تم الإيقاف"); }
+    else if (a === "rdStop") stopListen();
     else if (a === "rdToggleAr") { showAr = !showAr; renderReader(); }
     else if (a === "quizClose") closeQuiz();
     else if (a === "quizRetry") { const tid = quiz?.tid; closeQuiz(); startTextQuiz(tid); }
@@ -637,7 +653,7 @@ function wireEvents() {
     else if (a === "nextQ") nextQ();
   });
 
-  $("#readingModal").addEventListener("click", e => { if (e.target.id === "readingModal") { speakStop(); $("#readingModal").classList.remove("on"); } });
+  $("#readingModal").addEventListener("click", e => { if (e.target.id === "readingModal") { stopListen(); $("#readingModal").classList.remove("on"); } });
   window.addEventListener("beforeunload", speakStop);
 }
 
