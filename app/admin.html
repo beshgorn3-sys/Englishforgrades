@@ -12,7 +12,7 @@
   <div class="login-card">
     <div class="login-logo">E</div>
     <h1>لوحة تحكم المدير</h1>
-    <p>إدارة التطبيق، المحتوى، الطلاب والإعلانات من مكان واحد.<br>بياناتك محفوظة في Firebase.</p>
+    <p>إدارة النصوص، أسئلة الاختبارات، وإعدادات النطق.<br>بياناتك محفوظة في Firebase.</p>
     <div class="field"><label>البريد الإلكتروني</label><input class="input" id="adEmail" type="email" placeholder="admin@example.com" autocomplete="username"></div>
     <div class="field"><label>كلمة المرور</label><input class="input" id="adPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <button class="btn primary block" id="adLogin">دخول المدير</button>
@@ -31,13 +31,8 @@
     <nav id="nav">
       <button class="nav-item active" data-view="overview"><span class="ico">📊</span> نظرة عامة</button>
       <button class="nav-item" data-view="control"><span class="ico">🎛️</span> التحكم بالتطبيق</button>
-      <button class="nav-item" data-view="ads"><span class="ico">📣</span> الإعلانات</button>
-      <button class="nav-item" data-view="videos"><span class="ico">🎬</span> الفيديوهات</button>
       <div class="nav-sep">البيانات</div>
-      <button class="nav-item" data-view="students"><span class="ico">🎓</span> الطلاب</button>
-      <button class="nav-item" data-view="questions"><span class="ico">❓</span> بنك الأسئلة</button>
-      <button class="nav-item" data-view="vocab"><span class="ico">📖</span> المفردات</button>
-      <button class="nav-item" data-view="games"><span class="ico">🎮</span> الألعاب والأنشطة</button>
+      <button class="nav-item" data-view="questions"><span class="ico">❓</span> بنك أسئلة النصوص</button>
       <div class="nav-sep">النظام</div>
       <button class="nav-item" data-view="settings"><span class="ico">⚙️</span> الإعدادات</button>
     </nav>
@@ -49,7 +44,7 @@
   </aside>
   <main>
     <header class="topbar">
-      <div><h2 id="pageTitle">نظرة عامة</h2><div class="sub" id="pageSub">ملخص أداء التطبيق والطلاب</div></div>
+      <div><h2 id="pageTitle">نظرة عامة</h2><div class="sub" id="pageSub">النصوص والأسئلة المحفوظة</div></div>
       <div class="grow"></div>
       <span class="status-pill" id="appStatus"><span class="dot"></span> التطبيق مفتوح</span>
       <button class="btn ghost sm" id="logoutBtn">خروج</button>
