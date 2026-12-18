@@ -27,7 +27,7 @@ let config = { ...DEFAULT_CONFIG, ttsGender: "female" };
 let me = null, authUser = null, authPromise = null, authFailed = false, questions = [], booted = false, loggingIn = false;
 let cur = { screen: "home", unit: 1 };
 let curText = null, showAr = false, quiz = null, wordWord = "";
-let listenSeq = 0, listenTimer = null;
+let listenSeq = 0, listenTimer = null, listenPaused = false, listenLabel = "🎧 جاهز للاستماع", listenPctVal = 0;
 
 const textsOf = u => READING_TEXTS[String(u)] || READING_TEXTS[u] || [];
 const allTexts = () => UNITS.flatMap(u => textsOf(u.n).map(t => ({ ...t, unit: u.n })));
@@ -216,6 +216,9 @@ function openText(tid) {
   curText = findText(tid);
   if (!curText) return toast("النص غير موجود");
   showAr = false;
+  listenPaused = false;
+  listenLabel = "🎧 جاهز للاستماع";
+  listenPctVal = 0;
   $("#rdMeta").textContent = `${curText.book || ""} — الوحدة ${curText.unit || ""}`;
   $("#rdTitle").textContent = curText.title || "نص القراءة";
   renderReader();
@@ -223,33 +226,68 @@ function openText(tid) {
   $("#readingModal").scrollTop = 0;
 }
 
+function readerStyle() {
+  const s = config || {};
+  const size = Math.max(14, Math.min(40, +(s.readerFontSize || 18)));
+  const weight = Math.max(300, Math.min(900, +(s.readerFontWeight || 400)));
+  const maxw = Math.max(420, Math.min(1400, +(s.readerMaxWidth || 860)));
+  const color = String(s.readerFontColor || "#1e293b").trim() || "#1e293b";
+  const bg = String(s.readerBg || "#ffffff").trim() || "#ffffff";
+  return { size, weight, maxw, color, bg };
+}
+function applyReaderStyle() {
+  const st = readerStyle();
+  const modalCard = document.querySelector("#readingModal .overlay-card");
+  if (modalCard) modalCard.style.maxWidth = st.maxw + "px";
+  const box = $("#readerText");
+  if (box) {
+    box.style.background = st.bg;
+    box.style.color = st.color;
+    box.style.maxWidth = "100%";
+  }
+  const p = $("#readerText p");
+  if (p) {
+    p.style.fontSize = st.size + "px";
+    p.style.fontWeight = String(st.weight);
+    p.style.color = st.color;
+    p.style.direction = "ltr";
+    p.style.textAlign = "left";
+    p.style.lineHeight = "2.05";
+  }
+  const title = $("#readerText .rd-title");
+  if (title) { title.style.color = st.color; title.style.direction = "ltr"; title.style.textAlign = "left"; }
+}
+
 function renderReader() {
   if (!curText) return;
   const text = curText.text || "النص غير متوفر بعد.";
   const ar = curText.textAr || "الترجمة العربية غير متوفرة لهذا النص.";
+  const st = readerStyle();
   $("#rdBody").innerHTML = `
     <div class="banner" style="margin:0 0 10px">اضغط على أي كلمة إنكليزية لتظهر ترجمتها ونطقها.</div>
     <div class="card" style="margin:0 0 10px">
       <div class="row2">
-        <button class="btn primary sm" data-act="rdListen">🔊 استمع للنص كاملاً</button>
+        <button class="btn primary sm" data-act="rdListen">🔊 استمع</button>
+        <button class="btn ghost sm" data-act="rdPause">${listenPaused ? "▶ متابعة" : "⏸ إيقاف مؤقت"}</button>
         <button class="btn ghost sm" data-act="rdStop">⏹ إيقاف</button>
         <button class="btn ${showAr ? "primary" : "ghost"} sm" data-act="rdToggleAr">${showAr ? "إخفاء الترجمة" : "🌐 الترجمة العربية"}</button>
-        <span class="hint">السرعة: ${esc(String(ttsRate()))}x</span>
+        <span class="hint">سرعة الصوت: ${esc(String(ttsRate()))}x</span>
       </div>
       <div style="margin-top:12px">
         <div class="row2" style="justify-content:space-between;font-size:.86rem;font-weight:800;color:#334155">
-          <span id="listenStatus">🎧 جاهز للاستماع</span><span id="listenPct">0%</span>
+          <span id="listenStatus">${esc(listenLabel)}</span><span id="listenPct">${listenPctVal}%</span>
         </div>
         <div style="height:10px;background:#dbeafe;border-radius:999px;overflow:hidden;margin-top:6px">
-          <div id="listenFill" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#60a5fa);transition:width .25s"></div>
+          <div id="listenFill" style="height:100%;width:${listenPctVal}%;background:linear-gradient(90deg,#2563eb,#60a5fa);transition:width .25s"></div>
         </div>
       </div>
     </div>
-    <div class="reader-card" id="readerText"><div class="rd-title">${esc(curText.title || "")}</div><p>${esc(text)}</p></div>
+    <div class="reader-card" id="readerText" style="background:${esc(st.bg)};color:${esc(st.color)}"><div class="rd-title" style="direction:ltr;text-align:left">${esc(curText.title || "")}</div><p style="direction:ltr;text-align:left;font-size:${st.size}px;font-weight:${st.weight};color:${esc(st.color)};line-height:2.05">${esc(text)}</p></div>
     ${showAr ? `<div class="card" style="margin-top:10px"><div style="font-weight:900;color:#1d4ed8;margin-bottom:8px">الترجمة العربية</div><div style="line-height:2;font-size:15px;white-space:pre-wrap">${esc(ar)}</div></div>` : ""}`;
   $("#rdFoot").innerHTML = `
     <button class="btn amber" data-act="quizText" data-tid="${esc(curText.id)}">📝 اختبار هذا النص</button>
     <button class="btn ghost" data-act="rdClose">إغلاق</button>`;
+  applyReaderStyle();
   bindTap($("#readerText p"));
 }
 
@@ -435,6 +473,7 @@ function speak(text) {
   if (!text) return;
   // أي نطق مفرد (كلمة/سؤال) يلغي تسلسل استماع النص حتى لا يستأنف بعد الإلغاء
   listenSeq++;
+  listenPaused = false;
   if (listenTimer) { clearInterval(listenTimer); listenTimer = null; }
   if (useRV()) {
     ensureRV().then(ok => { if (!(ok && speakRV(text))) speakWeb(text); });
@@ -457,25 +496,54 @@ function chunkText(text) {
   return chunks;
 }
 function listenProgress(pct, label) {
+  if (pct !== undefined && pct !== null) listenPctVal = Math.round(pct);
+  if (label) listenLabel = label;
   const fill = $("#listenFill"), txt = $("#listenPct"), st = $("#listenStatus");
-  if (fill) fill.style.width = Math.round(pct) + "%";
-  if (txt) txt.textContent = Math.round(pct) + "%";
-  if (st && label) st.textContent = label;
+  if (fill) fill.style.width = listenPctVal + "%";
+  if (txt) txt.textContent = listenPctVal + "%";
+  if (st) st.textContent = listenLabel;
+}
+function updatePauseBtn() {
+  const b = document.querySelector('[data-act="rdPause"]');
+  if (b) b.textContent = listenPaused ? "▶ متابعة" : "⏸ إيقاف مؤقت";
 }
 /* إيقاف كامل: يمنع ردود onend/onerror من استئناف النطق بعد الإيقاف */
 function stopListen() {
   listenSeq++;
+  listenPaused = false;
   if (listenTimer) { clearInterval(listenTimer); listenTimer = null; }
   speakStop();
   listenProgress(0, "⏹ تم الإيقاف");
+  updatePauseBtn();
+}
+function pauseListen() {
+  // pause only applies to full-text listening
+  if (!$("#listenStatus")) return;
+  if (useRV() && window.responsiveVoice) {
+    try {
+      if (listenPaused) { responsiveVoice.resume(); listenPaused = false; listenProgress(null, "🎧 جارٍ الاستماع…"); }
+      else { responsiveVoice.pause(); listenPaused = true; listenProgress(null, "⏸ متوقف مؤقتاً"); }
+      updatePauseBtn();
+    } catch (e) { toast("تعذّر الإيقاف المؤقت"); }
+    return;
+  }
+  if (window.speechSynthesis) {
+    try {
+      if (listenPaused) { speechSynthesis.resume(); listenPaused = false; listenProgress(null, "🎧 جارٍ الاستماع…"); }
+      else { speechSynthesis.pause(); listenPaused = true; listenProgress(null, "⏸ متوقف مؤقتاً"); }
+      updatePauseBtn();
+    } catch (e) { toast("تعذّر الإيقاف المؤقت على هذا المتصفح"); }
+  }
 }
 function listenFull() {
   if (!curText?.text) return;
   const seq = ++listenSeq;
+  listenPaused = false;
   if (listenTimer) { clearInterval(listenTimer); listenTimer = null; }
   speakStop();
   const chunks = chunkText(curText.text);
   listenProgress(0, "🎧 جارٍ الاستماع…");
+  updatePauseBtn();
   if (useRV()) {
     ensureRV().then(ok => {
       if (seq !== listenSeq) return;
@@ -484,9 +552,10 @@ function listenFull() {
         let p = 0;
         listenTimer = setInterval(() => {
           if (seq !== listenSeq) { clearInterval(listenTimer); listenTimer = null; return; }
+          if (listenPaused) return;
           p = Math.min(100, p + 100 / (secs * 2));
           listenProgress(p);
-          if (p >= 100) { clearInterval(listenTimer); listenTimer = null; }
+          if (p >= 100) { clearInterval(listenTimer); listenTimer = null; listenProgress(100, "✅ انتهى الاستماع"); }
         }, 500);
       } else webChunks(chunks, seq);
     });
@@ -641,6 +710,7 @@ function wireEvents() {
     else if (a === "quizText") { closeWord(); startTextQuiz(b.dataset.tid); }
     else if (a === "rdClose") { stopListen(); $("#readingModal").classList.remove("on"); }
     else if (a === "rdListen") listenFull();
+    else if (a === "rdPause") pauseListen();
     else if (a === "rdStop") stopListen();
     else if (a === "rdToggleAr") { showAr = !showAr; renderReader(); }
     else if (a === "quizClose") closeQuiz();

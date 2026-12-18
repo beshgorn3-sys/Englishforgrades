@@ -231,8 +231,9 @@ function viewControl() {
             ${["UK English Female", "US English Female", "UK English Male", "US English Male"].map(v => `<option value="${v}" ${rv === v ? "selected" : ""}>${v}</option>`).join("")}
           </select>
         </div>
-        <div class="field"><label>السرعة: <b id="ttsRateVal">${esc(String(s.ttsRate || .85))}</b></label>
-          <input type="range" id="ttsRate" min="0.5" max="1.3" step="0.05" value="${esc(String(s.ttsRate || .85))}" style="width:100%">
+        <div class="field"><label>سرعة/بطء الصوت: <b id="ttsRateVal">${esc(String(s.ttsRate || .85))}</b></label>
+          <input type="range" id="ttsRate" min="0.4" max="1.3" step="0.05" value="${esc(String(s.ttsRate || .85))}" style="width:100%">
+          <div class="hint">0.4 بطيء جداً — 1 طبيعي</div>
         </div>
       </div>
       <div class="field"><label>نص التجربة</label><input class="input" id="ttsSample" value="Education is not only about school." style="direction:ltr" dir="ltr"></div>
@@ -242,6 +243,26 @@ function viewControl() {
         <button class="btn ghost sm" id="testFemale">👩 تجربة صوت نسائي</button>
       </div>
       <div class="hint" style="margin-top:8px">تُطبَّق الإعدادات عند فتح الطالب للتطبيق أو تحديثه.</div>
+    </div></div>
+
+    <div class="card" style="margin-top:14px"><div class="pad"><h3>مظهر إطار النص المنبثق</h3>
+      <p class="hint">يتحكم بشكل النص داخل نافذة القراءة (الحجم، اللون، السماكة، عرض الإطار، الخلفية).</p>
+      <div class="form-grid">
+        <div class="field"><label>حجم الخط (px)</label><input class="input" id="readerFontSize" type="number" min="14" max="40" value="${esc(String(s.readerFontSize || 18))}"></div>
+        <div class="field"><label>سماكة الخط</label>
+          <select class="select" id="readerFontWeight">
+            ${[["300","خفيف"],["400","عادي"],["500","متوسط"],["600","غامق"],["700","غامق جداً"],["800","ثقيل"]].map(([v,l])=>`<option value="${v}" ${String(s.readerFontWeight||400)===v?"selected":""}>${l} (${v})</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>لون الخط</label><div class="row2"><input class="input" id="readerFontColor" type="color" value="${esc(String(s.readerFontColor || "#1e293b"))}" style="max-width:90px;padding:4px;height:42px"><input class="input" id="readerFontColorText" value="${esc(String(s.readerFontColor || "#1e293b"))}" dir="ltr" style="flex:1"></div></div>
+        <div class="field"><label>لون خلفية الإطار</label><div class="row2"><input class="input" id="readerBg" type="color" value="${esc(String(s.readerBg || "#ffffff"))}" style="max-width:90px;padding:4px;height:42px"><input class="input" id="readerBgText" value="${esc(String(s.readerBg || "#ffffff"))}" dir="ltr" style="flex:1"></div></div>
+        <div class="field"><label>عرض الإطار (px)</label><input class="input" id="readerMaxWidth" type="number" min="420" max="1400" value="${esc(String(s.readerMaxWidth || 860))}"></div>
+        <div class="field"><label>معاينة</label><div id="readerPreview" style="border:1px solid #cbd5e1;border-radius:10px;padding:10px;direction:ltr;text-align:left;background:${esc(String(s.readerBg||"#ffffff"))};color:${esc(String(s.readerFontColor||"#1e293b"))};font-size:${esc(String(s.readerFontSize||18))}px;font-weight:${esc(String(s.readerFontWeight||400))}">Education is not only about school.</div></div>
+      </div>
+      <div class="row2" style="margin-top:10px">
+        <button class="btn primary sm" id="saveReaderStyle">حفظ مظهر النص</button>
+        <button class="btn ghost sm" id="resetReaderStyle">استعادة الافتراضي</button>
+      </div>
     </div></div>`;
 }
 
@@ -312,6 +333,44 @@ function bindControl() {
   };
   $("#testTts").onclick = () => test(genderSel.value);
   $("#testFemale").onclick = () => test("female");
+
+  // مظهر إطار النص
+  const syncPair = (colorId, textId) => {
+    const c = $("#" + colorId), t = $("#" + textId);
+    if (!c || !t) return;
+    c.oninput = () => { t.value = c.value; updateReaderPreview(); };
+    t.oninput = () => { if (/^#([0-9a-f]{3,8})$/i.test(t.value.trim())) c.value = t.value.trim(); updateReaderPreview(); };
+  };
+  function updateReaderPreview() {
+    const p = $("#readerPreview");
+    if (!p) return;
+    p.style.background = $("#readerBgText")?.value || "#ffffff";
+    p.style.color = $("#readerFontColorText")?.value || "#1e293b";
+    p.style.fontSize = (+($("#readerFontSize")?.value || 18)) + "px";
+    p.style.fontWeight = String($("#readerFontWeight")?.value || 400);
+  }
+  syncPair("readerFontColor", "readerFontColorText");
+  syncPair("readerBg", "readerBgText");
+  ["readerFontSize", "readerFontWeight"].forEach(id => { const el = $("#" + id); if (el) el.oninput = updateReaderPreview; });
+  updateReaderPreview();
+
+  $("#saveReaderStyle") && ($("#saveReaderStyle").onclick = () => patchCfg({
+    readerFontSize: Math.max(14, Math.min(40, +($("#readerFontSize").value || 18))),
+    readerFontWeight: +($("#readerFontWeight").value || 400),
+    readerFontColor: ($("#readerFontColorText").value || "#1e293b").trim(),
+    readerBg: ($("#readerBgText").value || "#ffffff").trim(),
+    readerMaxWidth: Math.max(420, Math.min(1400, +($("#readerMaxWidth").value || 860)))
+  }).then(() => toast("تم حفظ مظهر النص")));
+
+  $("#resetReaderStyle") && ($("#resetReaderStyle").onclick = () => {
+    $("#readerFontSize").value = 18;
+    $("#readerFontWeight").value = "400";
+    $("#readerFontColor").value = "#1e293b"; $("#readerFontColorText").value = "#1e293b";
+    $("#readerBg").value = "#ffffff"; $("#readerBgText").value = "#ffffff";
+    $("#readerMaxWidth").value = 860;
+    updateReaderPreview();
+    patchCfg({ readerFontSize: 18, readerFontWeight: 400, readerFontColor: "#1e293b", readerBg: "#ffffff", readerMaxWidth: 860 }).then(() => toast("تمت استعادة الافتراضي"));
+  });
 }
 
 /* ======================= بنك الأسئلة ======================= */
