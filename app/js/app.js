@@ -31,6 +31,12 @@ let listenSeq = 0, listenTimer = null, listenPaused = false, listenLabel = "🎧
 
 const textsOf = u => READING_TEXTS[String(u)] || READING_TEXTS[u] || [];
 const allTexts = () => UNITS.flatMap(u => textsOf(u.n).map(t => ({ ...t, unit: u.n })));
+const isTextHidden = (id) => !!(config.hiddenTexts && config.hiddenTexts[id]);
+const visibleTextsOf = (u) => textsOf(u).filter(t => !isTextHidden(t.id));
+const cleanQText = (s) => String(s || "").replace(/\s*\(from:[^)]+\)\s*/gi, " ").replace(/\s*\(من نص:[^)]+\)\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+function cleanQuestion(q) {
+  return { ...q, text: cleanQText(q.text), textAr: cleanQText(q.textAr), explanation: cleanQText(q.explanation) };
+}
 const qCount = () => Math.max(1, Math.min(100, parseInt(config.readingQuestionsCount, 10) || 10));
 const questionsOf = tid => questions.filter(q => q.textId === tid && q.skill === "reading");
 
@@ -45,7 +51,7 @@ async function init() {
   config = { ...DEFAULT_CONFIG, ttsGender: "female", ...(cfg || {}) };
   authUser = user || null;
   authFailed = !authUser;
-  if (!questions.length) questions = QUESTIONS_SEED.filter(q => q.skill === "reading" && q.textId);
+  if (!questions.length) questions = QUESTIONS_SEED.filter(q => q.skill === "reading" && q.textId).map(cleanQuestion);
 
   let cached = null;
   try { cached = JSON.parse(localStorage.getItem(ME_KEY) || "null"); } catch (e) {}
@@ -63,7 +69,7 @@ async function loadQuestions() {
   try {
     const snap = await getDocs(collection(db, "questions"));
     const rows = snap.docs.map(d => ({ ...d.data(), id: d.id }));
-    questions = rows.filter(q => q.skill === "reading" && q.textId);
+    questions = rows.filter(q => q.skill === "reading" && q.textId).map(cleanQuestion);
   } catch (e) {
     questions = [];
   }
@@ -153,7 +159,7 @@ function renderScreen() {
 }
 
 function screenHome() {
-  const total = allTexts().length;
+  const total = UNITS.reduce((a, u) => a + visibleTextsOf(u.n).length, 0);
   const bank = questions.filter(q => q.textId).length;
   return `
     <div class="page-head">
@@ -166,7 +172,7 @@ function screenHome() {
     </div>
     <div class="units-grid">
       ${UNITS.map(u => {
-        const list = textsOf(u.n);
+        const list = visibleTextsOf(u.n);
         return `<div class="unit-card" data-unit="${u.n}" role="button" tabindex="0">
           <div class="unit-num">${u.n}</div>
           <h3>${esc(u.title)}</h3>
@@ -179,7 +185,7 @@ function screenHome() {
 
 function screenUnit(n) {
   const u = UNITS.find(x => x.n === n) || UNITS[0];
-  const list = textsOf(n);
+  const list = visibleTextsOf(n);
   if (!cur.textId || !list.find(t => t.id === cur.textId)) cur.textId = list[0]?.id || "";
   const t = list.find(x => x.id === cur.textId) || list[0] || null;
   const have = t ? questionsOf(t.id).length : 0;
@@ -233,6 +239,7 @@ function findText(tid) { return allTexts().find(t => t.id === tid) || null; }
 function openText(tid) {
   curText = findText(tid);
   if (!curText) return toast("النص غير موجود");
+  if (isTextHidden(tid)) return toast("هذا النص غير مفعّل حالياً");
   cur.textId = tid;
   cur.unit = curText.unit || cur.unit;
   showAr = false;
@@ -283,7 +290,7 @@ function renderReader() {
   const text = curText.text || "النص غير متوفر بعد.";
   const ar = curText.textAr || "الترجمة العربية غير متوفرة لهذا النص.";
   const st = readerStyle();
-  const list = textsOf(curText.unit || cur.unit);
+  const list = visibleTextsOf(curText.unit || cur.unit);
   const selector = list.length ? `
     <div class="card" style="margin:0 0 10px">
       <div class="field" style="margin:0">

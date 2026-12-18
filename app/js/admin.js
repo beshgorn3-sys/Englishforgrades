@@ -51,6 +51,8 @@ function download(name, text, type) {
 const textsOf = u => READING_TEXTS[String(u)] || READING_TEXTS[u] || [];
 const allTexts = () => UNITS.flatMap(u => textsOf(u.n).map(t => ({ ...t, unit: u.n })));
 const textTitle = id => allTexts().find(t => t.id === id)?.title || id || "عام";
+const cleanQText = (s) => String(s || "").replace(/\s*\(from:[^)]+\)\s*/gi, " ").replace(/\s*\(من نص:[^)]+\)\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+const cleanQuestion = (q) => ({ ...q, text: cleanQText(q.text), textAr: cleanQText(q.textAr), explanation: cleanQText(q.explanation) });
 
 /* ======================= حالة ======================= */
 let view = "overview", adminUid = null;
@@ -104,7 +106,7 @@ async function loadAll() {
     getDocs(collection(db, "questions"))
   ]);
   state.settings = { ...DEFAULT_CONFIG, ttsGender: "female", ...(cfgSnap.exists() ? cfgSnap.data() : {}) };
-  state.questions = qSnap.docs.map(d => ({ ...d.data(), id: d.id })).filter(q => q.textId && q.skill === "reading");
+  state.questions = qSnap.docs.map(d => ({ ...d.data(), id: d.id })).filter(q => q.textId && q.skill === "reading").map(cleanQuestion);
 }
 
 async function put(col, id, obj) {
@@ -245,6 +247,28 @@ function viewControl() {
       <div class="hint" style="margin-top:8px">تُطبَّق الإعدادات عند فتح الطالب للتطبيق أو تحديثه.</div>
     </div></div>
 
+    <div class="card" style="margin-top:14px"><div class="pad"><h3>ظهور النصوص للطلاب</h3>
+      <p class="hint">فعّل أو عطّل ظهور كل نص للطلاب. النص المعطّل يختفي من القوائم ولا يمكن فتحه.</p>
+      <div style="max-height:320px;overflow:auto;border:1px solid #e6ecef;border-radius:10px;padding:8px 10px;background:#fafcfd">
+        ${UNITS.map(u => {
+          const list = READING_TEXTS[String(u.n)] || READING_TEXTS[u.n] || [];
+          return `<div style="margin:8px 0 10px"><div style="font-weight:900;color:#0f172a;margin-bottom:6px">${u.n}. ${esc(u.title)}</div>
+            ${list.map(t => {
+              const hidden = !!(s.hiddenTexts && s.hiddenTexts[t.id]);
+              return `<label class="inline-check" style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #edf2f5">
+                <input type="checkbox" class="textVis" data-text-id="${esc(t.id)}" ${hidden ? "" : "checked"} style="margin-top:4px">
+                <span><span style="display:block;direction:ltr;text-align:left;font-size:13px">${esc(t.title)}</span><span class="hint">${esc(t.book||"")} ${hidden ? '<b style="color:#b91c1c">— مخفي</b>' : '<b style="color:#166534">— ظاهر</b>'}</span></span>
+              </label>`;
+            }).join("")}
+          </div>`;
+        }).join("")}
+      </div>
+      <div class="row2" style="margin-top:10px">
+        <button class="btn primary sm" id="saveTextVis">حفظ ظهور النصوص</button>
+        <button class="btn ghost sm" id="showAllTexts">إظهار الكل</button>
+      </div>
+    </div></div>
+
     <div class="card" style="margin-top:14px"><div class="pad"><h3>مظهر إطار النص المنبثق</h3>
       <p class="hint">يتحكم بشكل النص داخل نافذة القراءة (الحجم، اللون، السماكة، عرض الإطار، الخلفية).</p>
       <div class="form-grid">
@@ -371,6 +395,16 @@ function bindControl() {
     updateReaderPreview();
     patchCfg({ readerFontSize: 18, readerFontWeight: 400, readerFontColor: "#1e293b", readerBg: "#ffffff", readerMaxWidth: 860 }).then(() => toast("تمت استعادة الافتراضي"));
   });
+
+  $("#saveTextVis") && ($("#saveTextVis").onclick = () => {
+    const hiddenTexts = { ...(state.settings.hiddenTexts || {}) };
+    $$(".textVis").forEach(cb => { hiddenTexts[cb.dataset.textId] = !cb.checked; });
+    patchCfg({ hiddenTexts }).then(() => { toast("تم حفظ ظهور النصوص"); render(); });
+  });
+  $("#showAllTexts") && ($("#showAllTexts").onclick = () => {
+    $$(".textVis").forEach(cb => cb.checked = true);
+    patchCfg({ hiddenTexts: {} }).then(() => { toast("تم إظهار كل النصوص"); render(); });
+  });
 }
 
 /* ======================= بنك الأسئلة ======================= */
@@ -441,7 +475,7 @@ function questionForm(q) {
       <div class="field full"><label>شرح الإجابة (اختياري)</label><input class="input" id="fExpl" value="${esc(d.explanation || "")}"></div>
     </div>`, footer: `<button class="btn primary" id="qSave">حفظ</button><button class="btn ghost" data-close>إلغاء</button>` });
   $("#qSave").onclick = async () => {
-    const o = {
+    const o = cleanQuestion({
       id: d.id || uid("q"),
       unit: +$("#fUnit").value,
       textId: $("#fTextId").value,
@@ -454,7 +488,7 @@ function questionForm(q) {
       optionsAr: $("#fOptsAr").value.split("\n").map(x => x.trim()),
       answer: $("#fAnswer").value.trim(),
       explanation: $("#fExpl").value.trim()
-    };
+    });
     if (!o.textId) return toast("اختر النص أولاً");
     if (!o.text || !o.answer) return toast("السؤال والإجابة مطلوبان");
     if (o.type === "mcq" && o.options.length < 2) return toast("أضف خيارين على الأقل");
@@ -518,7 +552,7 @@ async function wipeCollection(col) {
 async function seedAll(withConfig) {
   const ops = [];
   if (withConfig) ops.push(["config", "app", { ...DEFAULT_CONFIG, ttsGender: "female" }]);
-  const seeded = QUESTIONS_SEED.filter(q => q.skill === "reading");
+  const seeded = QUESTIONS_SEED.filter(q => q.skill === "reading").map(cleanQuestion);
   seeded.forEach((q, i) => ops.push(["questions", "q" + (i + 1), { ...q, id: "q" + (i + 1), skill: "reading" }]));
   for (let i = 0; i < ops.length; i += 400) {
     const b = writeBatch(db);
