@@ -1,4 +1,4 @@
-const CACHE = 'emar-quest-v32';
+const CACHE = 'emar-quest-v33';
 const ASSETS = [
   './',
   './index.html',

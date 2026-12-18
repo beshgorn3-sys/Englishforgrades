@@ -657,7 +657,7 @@ function renderQ() {
           <span class="k">${i + 1}</span>
           <span style="flex:1;min-width:0">
             <span style="display:block;direction:${isLatin ? "ltr" : "rtl"};text-align:${isLatin ? "left" : "right"};unicode-bidi:plaintext">${esc(o)}</span>
-            ${showAr ? `<span style="display:block;font-size:13px;color:#0f766e;margin-top:5px;direction:rtl;text-align:right;line-height:1.7">🇸🇾 ${esc(arOpt)}</span>` : ""}
+            ${showAr ? `<span style="display:block;font-size:13px;color:#0f766e;margin-top:5px;direction:rtl;text-align:right;line-height:1.7">${esc(arOpt)}</span>` : ""}
           </span>
           <span class="btn ghost sm" data-act="qSpeakOpt" data-o="${esc(o)}" style="padding:4px 8px;min-width:auto">🔊</span>
         </button>`; }).join("")}</div>`
