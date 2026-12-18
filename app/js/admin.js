@@ -9,7 +9,7 @@ import { UNITS, READING_TEXTS, QUESTIONS_SEED, DEFAULT_CONFIG } from "./data.js"
 /* ======================= أدوات ======================= */
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = s => String(s == null ? "" : s).replace(/\uD83C\uDDF8\uD83C\uDDFE\s?/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const uid = p => p + Math.random().toString(36).slice(2, 9);
 const shuffle = a => [...a].sort(() => Math.random() - .5);
 const TITLES = {

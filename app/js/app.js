@@ -9,7 +9,7 @@ import { OFFLINE_DICT } from "./dict.js";
 /* ======================= أدوات ======================= */
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = s => String(s == null ? "" : s).replace(/\uD83C\uDDF8\uD83C\uDDFE\s?/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const norm = s => String(s || "").toLowerCase().replace(/[.,!?؛،:'"()]+/g, "").replace(/\s+/g, " ").trim();
 const shuffle = a => [...a].sort(() => Math.random() - .5);
 const withTimeout = (p, ms, fb) => Promise.race([p, new Promise(r => setTimeout(() => r(fb), ms))]);
