@@ -180,33 +180,51 @@ function screenHome() {
 function screenUnit(n) {
   const u = UNITS.find(x => x.n === n) || UNITS[0];
   const list = textsOf(n);
+  if (!cur.textId || !list.find(t => t.id === cur.textId)) cur.textId = list[0]?.id || "";
+  const t = list.find(x => x.id === cur.textId) || list[0] || null;
+  const have = t ? questionsOf(t.id).length : 0;
+  const show = Math.min(qCount(), have);
   return `
     <div class="page-head">
       <button class="back" data-act="goHome" aria-label="رجوع">↩</button>
       <h2>${u.n}. ${esc(u.title)}</h2>
       <span class="tag">${list.length} نصوص</span>
     </div>
-    <div class="banner">${esc(u.module || "")} — اختر نصاً للقراءة أو اختبر نفسك مباشرة.</div>
-    <div class="list">
-      ${list.map((t, i) => {
-        const have = questionsOf(t.id).length;
-        const show = Math.min(qCount(), have);
-        return `<div class="reading-item">
-          <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
-            <div class="unit-num" style="margin:0;flex:0 0 auto">${i + 1}</div>
-            <div style="flex:1;min-width:220px">
-              <b style="font-size:1.02rem">${esc(t.title)}</b>
-              <div class="hint">${esc(t.titleAr || "")}</div>
-              <div class="hint" style="margin-top:4px">${esc(t.book || "")} · ${have} سؤالاً في البنك</div>
-            </div>
-          </div>
-          <div class="row2" style="margin-top:12px">
-            <button class="btn primary sm" data-act="openText" data-tid="${esc(t.id)}">📖 قراءة النص</button>
-            <button class="btn ghost sm" data-act="quizText" data-tid="${esc(t.id)}" ${have ? "" : "disabled"}>📝 اختبار النص ${have ? "(" + show + ")" : ""}</button>
-          </div>
-        </div>`;
-      }).join("") || '<div class="card">لا توجد نصوص في هذه الوحدة.</div>'}
-    </div>`;
+    <div class="banner">${esc(u.module || "")} — اختر النص من القائمة ثم افتحه للقراءة أو الاختبار.</div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div class="field" style="margin:0">
+        <label for="textSelect" style="font-weight:900">النص / الدرس</label>
+        <select class="input" id="textSelect" data-act="selectText" style="direction:ltr;text-align:left;font-weight:700">
+          ${list.map((x, i) => `<option value="${esc(x.id)}" ${x.id === (t && t.id) ? "selected" : ""}>${i + 1}. ${esc(x.title)} — ${esc(x.book || "")}</option>`).join("")}
+        </select>
+      </div>
+    </div>
+
+    ${t ? `
+    <div class="reading-item">
+      <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+        <div class="unit-num" style="margin:0;flex:0 0 auto">${list.findIndex(x => x.id === t.id) + 1}</div>
+        <div style="flex:1;min-width:220px">
+          <b style="font-size:1.02rem;direction:ltr;text-align:left;display:block">${esc(t.title)}</b>
+          <div class="hint">${esc(t.titleAr || "")}</div>
+          <div class="hint" style="margin-top:4px">${esc(t.book || "")} · ${have} سؤالاً في البنك</div>
+        </div>
+      </div>
+      <div class="row2" style="margin-top:12px;gap:8px">
+        <button class="btn primary sm" data-act="openText" data-tid="${esc(t.id)}">📖 قراءة النص</button>
+        <button class="btn ghost sm" data-act="quizText" data-tid="${esc(t.id)}" ${have ? "" : "disabled"}>📝 اختبار النص ${have ? "(" + show + ")" : ""}</button>
+      </div>
+      <div style="margin-top:14px;border-top:1px solid #e2e8f0;padding-top:12px">
+        <div class="hint" style="margin-bottom:8px;font-weight:800">تبويبات النص (قريباً سنضيف المزيد):</div>
+        <div class="row2" style="gap:8px">
+          <span class="tag" style="background:#dbeafe;color:#1d4ed8">📖 النص</span>
+          <span class="tag" style="opacity:.65">📝 أسئلة (مفعّل من الزر)</span>
+          <span class="tag" style="opacity:.55">＋ تبويب لاحق</span>
+        </div>
+      </div>
+    </div>` : '<div class="card">لا توجد نصوص في هذه الوحدة.</div>'}
+  `;
 }
 
 /* ======================= قارئ النص ======================= */
@@ -215,6 +233,8 @@ function findText(tid) { return allTexts().find(t => t.id === tid) || null; }
 function openText(tid) {
   curText = findText(tid);
   if (!curText) return toast("النص غير موجود");
+  cur.textId = tid;
+  cur.unit = curText.unit || cur.unit;
   showAr = false;
   listenPaused = false;
   listenLabel = "🎧 جاهز للاستماع";
@@ -263,7 +283,22 @@ function renderReader() {
   const text = curText.text || "النص غير متوفر بعد.";
   const ar = curText.textAr || "الترجمة العربية غير متوفرة لهذا النص.";
   const st = readerStyle();
+  const list = textsOf(curText.unit || cur.unit);
+  const selector = list.length ? `
+    <div class="card" style="margin:0 0 10px">
+      <div class="field" style="margin:0">
+        <label for="readerTextSelect" style="font-weight:900">اختر النص / الدرس</label>
+        <select class="input" id="readerTextSelect" style="direction:ltr;text-align:left;font-weight:700">
+          ${list.map((x, i) => `<option value="${esc(x.id)}" ${x.id === curText.id ? "selected" : ""}>${i + 1}. ${esc(x.title)} — ${esc(x.book || "")}</option>`).join("")}
+        </select>
+      </div>
+      <div class="row2" style="gap:8px;margin-top:10px">
+        <span class="tag" style="background:#dbeafe;color:#1d4ed8">📖 النص</span>
+        <span class="tag" style="opacity:.55">تبويبات إضافية لاحقاً</span>
+      </div>
+    </div>` : "";
   $("#rdBody").innerHTML = `
+    ${selector}
     <div class="banner" style="margin:0 0 10px">اضغط على أي كلمة إنكليزية لتظهر ترجمتها ونطقها.</div>
     <div class="card" style="margin:0 0 10px">
       <div class="row2">
@@ -289,6 +324,8 @@ function renderReader() {
     <button class="btn ghost" data-act="rdClose">إغلاق</button>`;
   applyReaderStyle();
   bindTap($("#readerText p"));
+  const sel = $("#readerTextSelect");
+  if (sel) sel.onchange = () => { const id = sel.value; if (id && id !== curText.id) { stopListen(); openText(id); } };
 }
 
 const WORD_RE = /[A-Za-z][A-Za-z'’-]*/g;
@@ -603,20 +640,28 @@ function renderQ() {
     <div class="card">
       <div class="row2" style="margin-bottom:10px">
         <button class="btn ghost sm" data-act="qSpeak">🔊 نطق السؤال</button>
-        <button class="btn ${ar ? "primary" : "ghost"} sm" data-act="qToggleAr">${ar ? "إخفاء الترجمة" : "🌐 ترجمة عربية"}</button>
+        <button class="btn ${ar ? "primary" : "ghost"} sm" data-act="qToggleAr">${ar ? "إخفاء ترجمة السؤال" : "🌐 ترجمة السؤال"}</button>
       </div>
-      <div class="qtext">${esc(q.text || "")}</div>
+      <div class="qtext" style="direction:ltr;text-align:left">${esc(q.text || "")}</div>
       ${ar && q.textAr ? `<div class="q-ar"><b>الترجمة:</b> ${esc(q.textAr)}</div>` : ""}
-      ${choice ? `<div style="margin-top:10px">${(q.options || []).map((o, i) => `
+      ${choice ? `<div style="margin-top:10px">${(q.options || []).map((o, i) => {
+          const isLatin = /[A-Za-z]/.test(String(o || ""));
+          let arOpt = qArabic(q, i);
+          if (!arOpt && isLatin) {
+            const key = String(o || "").trim().toLowerCase();
+            arOpt = OFFLINE_DICT[key] || "";
+          }
+          const showAr = arOpt && !(isLatin && norm(arOpt) === norm(o));
+          return `
         <button class="opt" data-act="answer" data-o="${esc(o)}">
           <span class="k">${i + 1}</span>
-          <span style="flex:1;text-align:right">
-            <span>${esc(o)}</span>
-            ${ar && qArabic(q, i) ? `<span style="display:block;font-size:12px;color:#567;margin-top:4px">${esc(qArabic(q, i))}</span>` : ""}
+          <span style="flex:1;min-width:0">
+            <span style="display:block;direction:${isLatin ? "ltr" : "rtl"};text-align:${isLatin ? "left" : "right"};unicode-bidi:plaintext">${esc(o)}</span>
+            ${showAr ? `<span style="display:block;font-size:13px;color:#0f766e;margin-top:5px;direction:rtl;text-align:right;line-height:1.7">🇸🇾 ${esc(arOpt)}</span>` : ""}
           </span>
           <span class="btn ghost sm" data-act="qSpeakOpt" data-o="${esc(o)}" style="padding:4px 8px;min-width:auto">🔊</span>
-        </button>`).join("")}</div>`
-      : `<input class="input" id="qInput" placeholder="اكتب إجابتك…">`}
+        </button>`; }).join("")}</div>`
+      : `<input class="input" id="qInput" placeholder="اكتب إجابتك…" style="direction:ltr;text-align:left">`}
     </div>`;
   $("#qFoot").innerHTML = choice
     ? `<button class="btn ghost" data-act="quizClose">إلغاء</button>`
@@ -698,6 +743,10 @@ function wireEvents() {
   $("#screen").addEventListener("keydown", e => {
     const u = e.target.closest("[data-unit]");
     if (u && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go("unit", +u.dataset.unit); }
+  });
+  $("#screen").addEventListener("change", e => {
+    const sel = e.target.closest("#textSelect");
+    if (sel) { cur.textId = sel.value; renderScreen(); }
   });
 
   document.addEventListener("click", e => {
